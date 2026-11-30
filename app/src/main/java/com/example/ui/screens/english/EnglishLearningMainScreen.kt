@@ -932,7 +932,7 @@ private fun EnglishPronunciationLabView(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "🎯 Técnica de Dicción Bilingüe (Cap. 16 AISO)",
+                        text = "🎯 Técnica de Dicción Bilingüe",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 14.sp,
                         color = Color(0xFF92400E)

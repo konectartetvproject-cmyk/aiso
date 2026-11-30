@@ -13,7 +13,15 @@ import androidx.navigation.navArgument
 import com.example.model.sampleHistoricalSpeeches
 import com.example.model.samplePoems
 import com.example.ui.screens.*
+import com.example.ui.screens.english.AiEnglishTutorScreen
 import com.example.ui.screens.finance.FinanceScreen
+import com.example.ui.screens.learn.AiLearnAnythingScreen
+import com.example.ui.screens.learn.AiMasteryScreen
+import com.example.ui.screens.learn.GeopoliticsScreen
+import com.example.ui.screens.learn.HistoryInterviewScreen
+import com.example.ui.screens.learn.LiveTheBookScreen
+import com.example.ui.screens.learn.ScanAndLearnScreen
+import com.example.ui.screens.learn.YoutubeLearnScreen
 import com.example.viewmodel.*
 import com.example.viewmodel.FinanceViewModel
 
@@ -131,6 +139,14 @@ fun AppNavGraph(
                         "toxic_video" -> navController.navigate(Routes.TOXIC_VIDEO)
                         "live_speech_practice" -> navController.navigate(Routes.LIVE_SPEECH_PRACTICE)
                         "body_language" -> navController.navigate(Routes.BODY_LANGUAGE)
+                        "ai_english_tutor" -> navController.navigate(Routes.AI_ENGLISH_TUTOR)
+                        "ai_learn_anything" -> navController.navigate(Routes.AI_LEARN_ANYTHING)
+                        "scan_and_learn" -> navController.navigate(Routes.SCAN_AND_LEARN)
+                        "youtube_learn" -> navController.navigate(Routes.YOUTUBE_LEARN)
+                        "geopolitics" -> navController.navigate(Routes.GEOPOLITICS)
+                        "live_the_book" -> navController.navigate(Routes.LIVE_THE_BOOK)
+                        "ai_mastery" -> navController.navigate(Routes.AI_MASTERY)
+                        "history_interview" -> navController.navigate(Routes.HISTORY_INTERVIEW)
                         else -> {
                             try { navController.navigate(route) } catch (_: Exception) {}
                         }
@@ -338,6 +354,30 @@ fun AppNavGraph(
         composable(Routes.PUBLIC_SPEAKING_GUIDE) { PublicSpeakingGuideScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.GENERAL_CULTURE) {
             GeneralCultureScreen(viewModel = generalCultureViewModel, onBack = { navController.popBackStack() })
+        }
+        composable(Routes.AI_ENGLISH_TUTOR) {
+            AiEnglishTutorScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.AI_LEARN_ANYTHING) {
+            AiLearnAnythingScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.SCAN_AND_LEARN) {
+            ScanAndLearnScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.YOUTUBE_LEARN) {
+            YoutubeLearnScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.GEOPOLITICS) {
+            GeopoliticsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.LIVE_THE_BOOK) {
+            LiveTheBookScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.AI_MASTERY) {
+            AiMasteryScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.HISTORY_INTERVIEW) {
+            HistoryInterviewScreen(onBack = { navController.popBackStack() })
         }
     }
 }

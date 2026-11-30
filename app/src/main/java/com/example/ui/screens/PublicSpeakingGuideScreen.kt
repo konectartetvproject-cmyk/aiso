@@ -30,12 +30,12 @@ val guideSteps = listOf(
     PublicSpeakingStep(1, "Entrar al Escenario (Momento I)", "Camina con serenidad, sitúate con comodidad y aparta hojas, fichas o tarjetas de lectura.", Icons.Default.ArrowForward),
     PublicSpeakingStep(2, "Mirar al Público (Momento I)", "Distribuye la atención visual con naturalidad por los sectores de la sala sin convertirla en inspección rígida.", Icons.Default.Visibility),
     PublicSpeakingStep(3, "Saludar (Momento I)", "Saludo breve, cordial y acorde al momento del día («Muy buenos días a todos»).", Icons.Default.Face),
-    PublicSpeakingStep(4, "Técnica de Inicio I01–I10 (Momento II)", "Capta el interés antes de decir tu nombre usando una de las 10 técnicas de inicio del Capítulo 4.", Icons.Default.Lightbulb),
+    PublicSpeakingStep(4, "Técnica de Inicio (Momento II)", "Capta el interés antes de decir tu nombre usando una de las 10 técnicas de inicio.", Icons.Default.Lightbulb),
     PublicSpeakingStep(5, "Nombre del Orador (Momento II)", "Preséntate después de la técnica de inicio («Mi nombre es...»), mencionando solo lo pertinente para el tema.", Icons.Default.Person),
     PublicSpeakingStep(6, "Nombre del Tema (Momento II)", "Delimita con claridad qué se trabajará («Hoy hablaremos sobre...»).", Icons.Default.Info),
     PublicSpeakingStep(7, "Desarrollo con el Método AISO (Momento II)", "Recorre con tus propias palabras y sin leer las 3 fases: CONCEPTO → HISTORIA → TÉCNICAS O CONSEJOS, unidas por sus puentes de transición.", Icons.Default.List),
     PublicSpeakingStep(8, "Anunciar Conclusión (Momento III)", "Avisa que tu intervención llega al cierre («Para concluir...» o «En conclusión...») sin abrir un tema nuevo.", Icons.Default.Notifications),
-    PublicSpeakingStep(9, "Técnica de Conclusión C01–C09 (Momento III)", "Deja la idea final con sentido claro mediante una de las 9 técnicas de conclusión del Capítulo 5.", Icons.Default.Done),
+    PublicSpeakingStep(9, "Técnica de Conclusión (Momento III)", "Deja la idea final con sentido claro mediante una de las 9 técnicas de conclusión.", Icons.Default.Done),
     PublicSpeakingStep(10, "Decir Gracias (Momento III)", "Cierra tus palabras con sobriedad y respeto («Muchas gracias»).", Icons.Default.Favorite),
     PublicSpeakingStep(11, "Recibir Aplausos (Momento III)", "Permanece con serenidad recibiendo los aplausos o la respuesta final de la sala antes de retirarte sin prisa.", Icons.Default.Star)
 )
@@ -46,7 +46,7 @@ fun PublicSpeakingGuideScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Guía AISO: Los 11 Pasos (v07)", fontWeight = FontWeight.Bold) },
+                title = { Text("Guía AISO: Los 11 Pasos", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")

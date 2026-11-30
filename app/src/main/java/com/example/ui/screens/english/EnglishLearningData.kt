@@ -221,7 +221,7 @@ object EnglishLearningCatalog {
             spanish = "No tengo la cifra exacta en este momento, pero le daré seguimiento.",
             exampleEn = "I don't have the exact figure right now, but I will follow up with you after the session.",
             exampleEs = "No tengo el dato exacto ahora, pero le daré seguimiento al terminar la sesión.",
-            tip = "Regla de oro del Cap. 13: nunca inventes un dato en inglés si no lo sabes. Usa 'follow up'."
+            tip = "Regla de oro: nunca inventes un dato en inglés si no lo sabes. Usa 'follow up'."
         ),
 
         // 5. CLOSINGS
@@ -487,7 +487,7 @@ object EnglishLearningCatalog {
             bridgePhrasePhonetics = "/ai an-der-stánd ior kon-sérn, and lér-ning from past eks-pí-riens is e-sén-shal/",
             modelAnswerEn = "I understand your concern, and learning from past experience is essential. What makes this approach different is that we designed it step by step with direct feedback from the team, ensuring practical adoption from day one.",
             modelAnswerEs = "Comprendo su inquietud, y aprender de la experiencia pasada es esencial. Lo que hace diferente a este enfoque es que lo diseñamos paso a paso con retroalimentación directa del equipo, asegurando su adopción desde el día uno.",
-            coachTip = "Con Nicanor el Negativo (Cap. 15), usa 'I understand your concern' para desactivar su resistencia emocional y muestra el cambio concreto de método."
+            coachTip = "Con Nicanor el Negativo, usa 'I understand your concern' para desactivar su resistencia emocional y muestra el cambio concreto de método."
         )
     )
 
@@ -512,7 +512,7 @@ object EnglishLearningCatalog {
                 "Sorry for being nervous, let's start."
             ),
             correctIndex = 2,
-            explanation = "Nunca pidas disculpas por tu nivel de inglés al iniciar (Cap. 12). Abre con una pregunta retórica ('Have you ever wondered...?') o visualización ('Imagine...')."
+            explanation = "Nunca pidas disculpas por tu nivel de inglés al iniciar. Abre con una pregunta retórica ('Have you ever wondered...?') o visualización ('Imagine...')."
         ),
         EnglishQuizItem(
             question = "3. ¿Cómo se pronuncia correctamente el pasado del verbo 'WORKED' en inglés sin caer en el error hispanohablante?",

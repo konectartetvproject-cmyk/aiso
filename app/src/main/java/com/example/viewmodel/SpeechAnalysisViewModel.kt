@@ -439,32 +439,32 @@ class SpeechAnalysisViewModel(application: Application) : AndroidViewModel(appli
         }
 
         val strengths = buildString {
-            appendLine("• **Intención y Mensaje Central (Cap. 1 y 8):** Tu intervención transmite una idea principal comprensible y orientada a aportar valor a quienes te escuchan.")
+            appendLine("• **Intención y Mensaje Central:** Tu intervención transmite una idea principal comprensible y orientada a aportar valor a quienes te escuchan.")
             if (hasQuestion) {
-                appendLine("• **Apertura Activa (`I01` Interrogación retórica):** Incluiste una pregunta que invita a la audiencia a reflexionar desde el inicio.")
+                appendLine("• **Apertura Activa (Interrogación retórica):** Incluiste una pregunta que invita a la audiencia a reflexionar desde el inicio.")
             } else {
                 appendLine("• **Voz Directa y Naturalidad (Regla AISO):** Expresaste el contenido con tus propias palabras y un ritmo estimado de **$wpm palabras por minuto**.")
             }
             if (fillersCount == 0) {
-                appendLine("• **Limpieza Verbal (Cap. 10):** Excelente fluidez; no se detectaron muletillas repetitivas en tus frases.")
+                appendLine("• **Limpieza Verbal:** Excelente fluidez; no se detectaron muletillas repetitivas en tus frases.")
             }
             if (hasBridge) {
-                appendLine("• **Conexión Práctica (Cap. 2):** Aterrizaste el concepto en un ejemplo o situación concreta para facilitar la comprensión.")
+                appendLine("• **Conexión Práctica:** Aterrizaste el concepto en un ejemplo o situación concreta para facilitar la comprensión.")
             }
         }.trim()
 
         val improvements = buildString {
             if (!hasQuestion) {
-                appendLine("• **Orden de Apertura (Cap. 3 y 4):** Después de saludar y **antes de decir tu nombre**, abre con una Técnica de Inicio (`I01` Pregunta retórica o `I03` Historia breve) para captar el interés.")
+                appendLine("• **Orden de Apertura:** Después de saludar y **antes de decir tu nombre**, abre con una Técnica de Inicio (como una Interrogación retórica o una Historia breve) para captar el interés.")
             }
-            appendLine("• **Puentes del Método AISO (Cap. 2):** Marca de forma explícita las transiciones entre tus 3 fases: usa *«Para ver esta idea en una situación concreta...»* al pasar del Concepto a la Historia, y *«A partir de esta escena, propongo...»* al pasar a los Consejos.")
+            appendLine("• **Puentes del Método AISO:** Marca de forma explícita las transiciones entre tus 3 fases: usa *«Para ver esta idea en una situación concreta...»* al pasar del Concepto a la Historia, y *«A partir de esta escena, propongo...»* al pasar a los Consejos.")
             if (!hasConclusion) {
-                appendLine("• **Cierre en Orden (Pasos 8 a 11):** Anuncia siempre tu cierre diciendo *«Para concluir...»* (Paso 8) antes de tu técnica de conclusión (`C04` Énfasis o `C07` Invitación) y de decir *«Muchas gracias»* (Paso 10).")
+                appendLine("• **Cierre en Orden (Pasos 8 a 11):** Anuncia siempre tu cierre diciendo *«Para concluir...»* (Paso 8) antes de tu técnica de conclusión (Énfasis o Invitación) y de decir *«Muchas gracias»* (Paso 10).")
             }
             if (fillersCount > 0) {
-                appendLine("• **Control de Muletillas (Cap. 10):** Se limpiaron **$fillersCount apoyos verbales** en la versión editorial. En tu próxima toma, sustituye cada titubeo por una pausa de 2 segundos en silencio.")
+                appendLine("• **Control de Muletillas:** Se limpiaron **$fillersCount apoyos verbales** en la versión editorial. En tu próxima toma, sustituye cada titubeo por una pausa de 2 segundos en silencio.")
             }
-            appendLine("• **Tu Único Ajuste para la Siguiente Toma (Hoja 4 AISO):** Lee una vez la *Versión Editorial* de arriba para fijar el orden de ideas, aparta la pantalla (**Regla de práctica AISO**) y vuelve a decirlo con tus propias palabras.")
+            appendLine("• **Tu Único Ajuste para la Siguiente Toma:** Lee una vez la *Versión Editorial* de arriba para fijar el orden de ideas, aparta la pantalla (**Regla de práctica AISO**) y vuelve a decirlo con tus propias palabras.")
         }.trim()
 
         return EditorialAnalysisResult(

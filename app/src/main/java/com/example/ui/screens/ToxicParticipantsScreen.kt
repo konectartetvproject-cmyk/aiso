@@ -33,9 +33,9 @@ data class ToxicParticipant(
 
 val toxicParticipantsList = listOf(
     ToxicParticipant(
-        name = "Caso 01 · Quien corrige o añade detalles constantemente",
+        name = "Quien corrige o añade detalles constantemente",
         description = "Interrumpe para matizar términos técnicos o agregar datos secundarios, desviando el ritmo de la explicación principal.",
-        action = "Aplicar el recurso A.V.R. (Agradecer, Valorar y Redirigir) y la secuencia Observa → Comprueba → Responde → Limita y continúa. Reconoce el matiz sin discutir por tener la razón (T51) y ofrece revisar detalles específicos al finalizar.",
+        action = "Aplicar el recurso A.V.R. (Agradecer, Valorar y Redirigir) y la secuencia Observa → Comprueba → Responde → Limita y continúa. Reconoce el matiz sin discutir por tener la razón y ofrece revisar detalles específicos al finalizar.",
         scenarios = listOf(
             ToxicQuizQuestion(
                 question = "Estás explicando un concepto y un participante te interrumpe diciendo: 'En realidad, ese indicador tiene tres excepciones técnicas adicionales...'. ¿Cómo aplicas A.V.R.?",
@@ -47,7 +47,7 @@ val toxicParticipantsList = listOf(
                 correctAnswerIndex = 1
             ),
             ToxicQuizQuestion(
-                question = "Minutos después vuelve a levantar la mano para agregar otro tecnicismo menor. ¿Qué haces según el Capítulo 15?",
+                question = "Minutos después vuelve a levantar la mano para agregar otro tecnicismo menor. ¿Qué haces?",
                 options = listOf(
                     "Acuerdas con serenidad reunir las precisiones adicionales al final para cuidar el tiempo de todo el grupo.",
                     "Ignoras su mano el resto de la presentación.",
@@ -58,9 +58,9 @@ val toxicParticipantsList = listOf(
         )
     ),
     ToxicParticipant(
-        name = "Caso 02 y 04 · Quien encadena preguntas o prolonga su turno",
+        name = "Quien encadena preguntas o prolonga su turno",
         description = "Formula tres o cuatro preguntas seguidas sin dejar responder, o convierte su turno de pregunta en un relato extenso que ocupa el tiempo común.",
-        action = "Cuidar los turnos del grupo (Cap. 6 y 15): escuchar con atención, aprovechar la primera pausa respiratoria y pedir con amabilidad que elija la pregunta prioritaria en una sola oración.",
+        action = "Cuidar los turnos del grupo: escuchar con atención, aprovechar la primera pausa respiratoria y pedir con amabilidad que elija la pregunta prioritaria en una sola oración.",
         scenarios = listOf(
             ToxicQuizQuestion(
                 question = "Un asistente toma la palabra y lleva dos minutos contando su experiencia personal sin formular ninguna pregunta. ¿Cuál es la respuesta AISO?",
@@ -74,9 +74,9 @@ val toxicParticipantsList = listOf(
         )
     ),
     ToxicParticipant(
-        name = "Caso 03 y 08 · Comentarios hirientes o tono elevado",
+        name = "Comentarios hirientes o tono elevado",
         description = "Lanza un comentario sarcástico, ataque indirecto o eleva el volumen buscando provocar una reacción defensiva.",
-        action = "Activar el Escudo de la Serenidad y el Termostato Emocional (IE05–06): hacer una Pausa Estratégica (IE01), no tomar la crítica como ataque personal (T46), bajar la intensidad (T49), reformular hacia hechos verificables (T59) y establecer límites claros si hay falta de respeto (T55).",
+        action = "Activar el Escudo de la Serenidad y el Termostato Emocional: hacer una Pausa Estratégica, no tomar la crítica como ataque personal, bajar la intensidad, reformular hacia hechos verificables y establecer límites claros si hay falta de respeto.",
         scenarios = listOf(
             ToxicQuizQuestion(
                 question = "Alguien dice con sarcasmo: 'Lo que propones suena muy bonito en teoría, pero se nota que no conoces el trabajo real'. ¿Cómo respondes?",
@@ -90,9 +90,9 @@ val toxicParticipantsList = listOf(
         )
     ),
     ToxicParticipant(
-        name = "Caso 05 · Quien repite «aquí eso nunca funciona»",
+        name = "Quien repite «aquí eso nunca funciona»",
         description = "Reitera objeciones cerradas basadas en intentos pasados y frena el avance hacia las soluciones prácticas.",
-        action = "Validar la preocupación antes de responder (T43), convertir la objeción en información útil (T44) y abrir al grupo preguntando qué condición concreta sí permitiría dar un primer paso realizable.",
+        action = "Validar la preocupación antes de responder, convertir la objeción en información útil y abrir al grupo preguntando qué condición concreta sí permitiría dar un primer paso realizable.",
         scenarios = listOf(
             ToxicQuizQuestion(
                 question = "Propones una mejora en la comunicación del equipo y alguien afirma: 'Eso ya se intentó hace años y nunca funcionó'. ¿Cuál es tu mejor decisión?",
@@ -106,15 +106,15 @@ val toxicParticipantsList = listOf(
         )
     ),
     ToxicParticipant(
-        name = "Caso 06 y 10 · Conversaciones paralelas o interrupciones virtuales",
+        name = "Conversaciones paralelas o interrupciones virtuales",
         description = "Dos o más personas conversan entre sí impidiendo escuchar, o alguien abre el micrófono repetidamente en una sesión virtual sin respetar turnos.",
-        action = "En presencial: pausa breve, cercanía serena sin exhibir a nadie o recuperar la atención con una tarea pertinente. En virtual (Caso 10): recordar con cortesía el acuerdo de participación (levantar la mano o escribir en el chat).",
+        action = "En presencial: pausa breve, cercanía serena sin exhibir a nadie o recuperar la atención con una tarea pertinente. En virtual: recordar con cortesía el acuerdo de participación (levantar la mano o escribir en el chat).",
         scenarios = listOf(
             ToxicQuizQuestion(
-                question = "Mientras explicas el concepto central, dos personas conversan en voz baja distrayendo a su fila. ¿Qué recomiendan los Capítulos 13 y 15?",
+                question = "Mientras explicas el concepto central, dos personas conversan en voz baja distrayendo a su fila. ¿Qué es lo más recomendable?",
                 options = listOf(
                     "Gritar desde el escenario para imponer silencio.",
-                    "Hacer una pausa breve (silencio estratégico T35) o desplazarte con serenidad hacia ese sector mientras continúas explicando para recuperar la atención sin humillar a nadie.",
+                    "Hacer una pausa breve (silencio estratégico) o desplazarte con serenidad hacia ese sector mientras continúas explicando para recuperar la atención sin humillar a nadie.",
                     "Señalarlos con el dedo frente a toda la sala."
                 ),
                 correctAnswerIndex = 1
@@ -122,12 +122,12 @@ val toxicParticipantsList = listOf(
         )
     ),
     ToxicParticipant(
-        name = "Caso 07 y 09 · Ridiculizar a otro o afirmar datos no verificados",
-        description = "Alguien se burla de la pregunta de un compañero (Caso 07) o presenta como hecho absoluto un rumor o cifra sin fuente comprobada (Caso 09).",
-        action = "En el Caso 07: poner un límite inmediato y sereno para proteger el respeto del grupo (T54, T55). En el Caso 09: aplicar el Árbol de decisión (Ruta B) distinguiendo con cortesía entre un dato verificado con fuente y una suposición pendiente de confirmar.",
+        name = "Ridiculizar a otro o afirmar datos no verificados",
+        description = "Alguien se burla de la pregunta de un compañero o presenta como hecho absoluto un rumor o cifra sin fuente comprobada.",
+        action = "Ante una burla: poner un límite inmediato y sereno para proteger el respeto del grupo. Ante un dato no verificado: distinguir con cortesía entre un dato verificado con fuente y una suposición pendiente de confirmar.",
         scenarios = listOf(
             ToxicQuizQuestion(
-                question = "Un participante hace una pregunta básica y otro se ríe diciendo que eso es obvio (Caso 07). ¿Qué debe hacer el orador AISO?",
+                question = "Un participante hace una pregunta básica y otro se ríe diciendo que eso es obvio. ¿Qué debe hacer el orador AISO?",
                 options = listOf(
                     "Dejar pasar la burla para evitar momentos incómodos.",
                     "Intervenir de inmediato con serenidad y firmeza: 'En este espacio todas las preguntas son valiosas y nos tratamos con respeto. Gracias por plantear la duda, vamos a responderla con claridad'.",
@@ -138,12 +138,12 @@ val toxicParticipantsList = listOf(
         )
     ),
     ToxicParticipant(
-        name = "Caso 11 y 12 · Discrepancia firme y respetuosa o silencio al participar",
-        description = "El Caso 11 es alguien que expresa un desacuerdo con argumentos y respeto (¡no es conducta tóxica!). El Caso 12 es quien permanece callado o necesita otro modo de participar.",
-        action = "En el Caso 11: escuchar con apertura (IT03), responder con razones verificables sin confrontación personal (T45). En el Caso 12: nunca forzar ni exponer a quien guarda silencio; ofrecer reflexión en parejas o participación voluntaria (C01).",
+        name = "Discrepancia firme y respetuosa o silencio al participar",
+        description = "Por un lado, alguien que expresa un desacuerdo con argumentos y respeto (¡no es conducta tóxica!). Por otro, quien permanece callado o necesita otro modo de participar.",
+        action = "Ante la discrepancia respetuosa: escuchar con apertura y responder con razones verificables sin confrontación personal. Ante el silencio: nunca forzar ni exponer a quien guarda silencio; ofrecer reflexión en parejas o participación voluntaria.",
         scenarios = listOf(
             ToxicQuizQuestion(
-                question = "Una persona levanta la mano y presenta con respeto un argumento sólido que difiere de tu propuesta (Caso 11). ¿Cómo actúas?",
+                question = "Una persona levanta la mano y presenta con respeto un argumento sólido que difiere de tu propuesta. ¿Cómo actúas?",
                 options = listOf(
                     "Lo tratas como un participante hostil y cortas su intervención.",
                     "Escuchas su argumento completo, reconoces el punto válido que aporta y explicas con datos verificables tu postura sin convertir el desacuerdo en disputa personal.",

@@ -401,7 +401,7 @@ fun AisoChatScreen(
                             modifier = Modifier.height(28.dp)
                         ) {
                             Text(
-                                text = if (showQuickChips) "Ocultar atajos" else "Ver atajos v07",
+                                text = if (showQuickChips) "Ocultar atajos" else "Ver atajos",
                                 style = MaterialTheme.typography.labelSmall
                             )
                             Icon(
@@ -805,7 +805,7 @@ private fun ChatBubble(
                                 shape = RoundedCornerShape(50)
                             ) {
                                 Text(
-                                    text = message.modeBadge.ifBlank { "🎓 Tutor AISO v07" },
+                                    text = message.modeBadge.ifBlank { "🎓 Tutor AISO IA" },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold,
@@ -898,7 +898,7 @@ private fun ChatBubble(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "⚡ Opciones rápidas para profundizar en este punto:",
+                        text = "✨ Generar herramientas AISO para este tema:",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold

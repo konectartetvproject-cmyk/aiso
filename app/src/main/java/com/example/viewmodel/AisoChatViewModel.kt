@@ -46,17 +46,19 @@ class AisoChatViewModel : ViewModel() {
     private val _specialistMode = MutableStateFlow(AisoSpecialistMode.MENTOR_360)
     val specialistMode: StateFlow<AisoSpecialistMode> = _specialistMode.asStateFlow()
 
+    private var lastDiscussedTopic: String = ""
+
     private val _messages = MutableStateFlow(
         listOf(
             ChatMessage(
                 text = AisoKnowledgeBase.getWelcomeMessage(),
                 isFromUser = false,
-                topicContext = "el Método AISO y los 11 Pasos",
+                topicContext = "la comunicación efectiva",
                 modeBadge = AisoSpecialistMode.MENTOR_360.shortLabel,
                 suggestedFollowUps = listOf(
-                    "Explícame en breve los 11 pasos AISO",
-                    "Hazme un discurso corto con el Método AISO",
-                    "¿Cómo vencer los nervios y no quedarme en blanco?"
+                    "¿Cómo puedo hacer un discurso interesante sobre matemáticas o un tema técnico?",
+                    "Explícame cómo funcionan los 11 Pasos para hablar en público sin leer",
+                    "¿Qué consejos me das para hablar con seguridad e inteligencia emocional?"
                 )
             )
         )
@@ -69,6 +71,9 @@ class AisoChatViewModel : ViewModel() {
     fun updateSpeakerProfile(newProfile: SpeakerProfile) {
         val oldProfile = _speakerProfile.value
         _speakerProfile.value = newProfile
+        if (newProfile.currentTopic.isNotBlank()) {
+            lastDiscussedTopic = newProfile.currentTopic
+        }
 
         if (oldProfile != newProfile) {
             val summaryParts = mutableListOf<String>()
@@ -77,15 +82,17 @@ class AisoChatViewModel : ViewModel() {
             summaryParts.add("Nivel: **${newProfile.level}**")
             if (newProfile.currentTopic.isNotBlank()) summaryParts.add("Tema activo: **«${newProfile.currentTopic}»**")
 
-            val topicForSuggestions = newProfile.currentTopic.ifBlank { "mi próxima presentación" }
+            val topicForSuggestions = newProfile.currentTopic.ifBlank {
+                lastDiscussedTopic.ifBlank { "mi próxima presentación" }
+            }
             _messages.value = _messages.value + ChatMessage(
-                text = "✅ **Perfil AISO actualizado**\n${summaryParts.joinToString(" · ")}\n\nA partir de ahora adaptaré cada guion, ejemplo y consejo a tu contexto.",
+                text = "✅ **¡Perfecto! He actualizado tu perfil de orador**\n${summaryParts.joinToString(" · ")}\n\nA partir de este momento nuestras conversaciones, ejemplos y discursos estarán adaptados a ti. ¿Sobre qué quieres que conversemos o trabajemos?",
                 isFromUser = false,
                 topicContext = topicForSuggestions,
                 modeBadge = _specialistMode.value.shortLabel,
                 suggestedFollowUps = listOf(
-                    "Hazme un discurso breve con los 11 pasos sobre $topicForSuggestions",
-                    "Dame 3 inicios de impacto (I01, I03, I08) para $topicForSuggestions",
+                    "Ármame el discurso completo con los 11 Pasos AISO sobre $topicForSuggestions",
+                    "Dame 3 Técnicas de Inicio listas para usar sobre $topicForSuggestions",
                     "¿Qué preguntas difíciles podrían hacerme en ${newProfile.scenario}?"
                 )
             )
@@ -95,38 +102,40 @@ class AisoChatViewModel : ViewModel() {
     fun selectSpecialistMode(mode: AisoSpecialistMode) {
         if (_specialistMode.value == mode) return
         _specialistMode.value = mode
-        val topic = _speakerProfile.value.currentTopic.ifBlank { "liderazgo y comunicación" }
+        val topic = _speakerProfile.value.currentTopic.ifBlank {
+            lastDiscussedTopic.ifBlank { "el tema de tu interés" }
+        }
 
         val modeFollowUps = when (mode) {
             AisoSpecialistMode.MENTOR_360 -> listOf(
-                "Explícame en breve los 11 pasos AISO",
-                "¿Cuáles son las 9 herramientas del Orador Consciente?",
-                "Cómo usar el Método AISO para hablar sin leer"
+                "¿Cómo puedo explicar un tema complejo (como matemáticas) en público?",
+                "Explícame cómo funcionan los 11 pasos AISO para hablar sin leer",
+                "¿Cómo usar la inteligencia emocional para conectar con amabilidad?"
             )
             AisoSpecialistMode.SPEECH_ARCHITECT -> listOf(
-                "Crea un discurso breve con los 11 pasos sobre $topic",
-                "Dame 3 aperturas distintas (I01, I03, I08) sobre $topic",
-                "Diseña un cierre memorable (C07 + C09) sobre $topic"
+                "Ármame el discurso completo con los 11 Pasos AISO sobre $topic",
+                "Dame 3 Técnicas de Inicio listas para usar sobre $topic",
+                "Dame 3 Técnicas de Conclusión memorables sobre $topic"
             )
             AisoSpecialistMode.SCRIPT_AUDITOR -> listOf(
-                "Evalúa con la Rúbrica AISO: Buenos días, hoy quiero proponerles...",
-                "¿Qué evalúa la escala 0 / 1 / 2 de la Rúbrica AISO?",
-                "¿Cuáles son los errores de precisión léxica RAE (Cap. 11)?"
+                "Evalúa con amabilidad: Buenos días, hoy quiero proponerles una nueva idea...",
+                "¿Qué evalúa la Rúbrica AISO?",
+                "¿Cómo practicar con la técnica 'Dos tomas, un ajuste'?"
             )
             AisoSpecialistMode.OBJECTION_SPARRING -> listOf(
-                "Lánzame una objeción difícil sobre $topic para responder con A.V.R.",
-                "¿Cómo manejar a quien interrumpe o dice «eso nunca funciona»?",
-                "Explícame el Árbol de decisión A / B / C (Cap. 13)"
+                "¿Cómo responder con amabilidad y A.V.R. a una pregunta incómoda sobre $topic?",
+                "¿Qué hago si alguien en el público dice «eso nunca funciona»?",
+                "¿Qué decir con honestidad si no sé un dato exacto en vivo?"
             )
             AisoSpecialistMode.NERVES_COACH -> listOf(
-                "Dame la rutina de 2 minutos antes de subir a hablar",
-                "¿Qué hacer exactamente si me quedo en blanco?",
-                "Cómo aplicar el Termostato Emocional (IE05) bajo presión"
+                "¿Qué hago para hablar sin leer papeles y no quedarme en blanco?",
+                "Dame una rutina breve de respiración e inteligencia emocional antes de hablar",
+                "¿Cómo aplicar el Termostato Emocional ante un público tenso?"
             )
         }
 
         _messages.value = _messages.value + ChatMessage(
-            text = "${mode.shortLabel} **Modo activado: ${mode.title}**\n*${mode.subtitle}*.\n\n¿Qué quieres trabajar ahora mismo?",
+            text = "${mode.shortLabel} **Modo activo: ${mode.title}**\n*${mode.subtitle}*.\n\nPregúntame cualquier duda o dime qué tema tienes en mente y lo trabajamos juntos.",
             isFromUser = false,
             topicContext = topic,
             modeBadge = mode.shortLabel,
@@ -138,18 +147,14 @@ class AisoChatViewModel : ViewModel() {
         if (_isLoading.value) return
         val profile = _speakerProfile.value
         val activeTopic = when {
-            profile.currentTopic.isNotBlank() && action == DeepDiveAction.ADAPT_TO_MY_TOPIC -> profile.currentTopic
-            sourceMessage.topicContext.isNotBlank() -> sourceMessage.topicContext
+            sourceMessage.topicContext.isNotBlank() &&
+                !sourceMessage.topicContext.equals("la comunicación efectiva", ignoreCase = true) -> sourceMessage.topicContext
+            lastDiscussedTopic.isNotBlank() -> lastDiscussedTopic
             profile.currentTopic.isNotBlank() -> profile.currentTopic
-            else -> "el Método AISO"
+            else -> "el tema de tu interés"
         }
 
-        val syntheticQuery = when (action) {
-            DeepDiveAction.STEP_BY_STEP -> "${action.promptPrefix} $activeTopic"
-            DeepDiveAction.REAL_EXAMPLE -> "${action.promptPrefix} $activeTopic"
-            DeepDiveAction.PRACTICAL_EXERCISE -> "${action.promptPrefix} $activeTopic"
-            DeepDiveAction.ADAPT_TO_MY_TOPIC -> "${action.promptPrefix} $activeTopic en el escenario ${profile.scenario}"
-        }
+        val syntheticQuery = "${action.promptPrefix} $activeTopic"
 
         sendMessage(
             userText = syntheticQuery,
@@ -160,30 +165,39 @@ class AisoChatViewModel : ViewModel() {
     private fun buildDynamicSystemInstruction(
         profile: SpeakerProfile,
         mode: AisoSpecialistMode,
-        isDeepDiveRequest: Boolean
+        isGeneratorRequest: Boolean
     ): String {
-        val wordLimitRule = if (isDeepDiveRequest) {
-            "2. EXTENSIÓN DE PROFUNDIZACIÓN (MÁXIMO 130 PALABRAS): Como el usuario pidió profundizar, entrega pasos concretos o el ejemplo exacto en 3 viñetas muy claras y escaneables, sin rodeos."
+        val activeTopicHint = lastDiscussedTopic.ifBlank { profile.currentTopic.ifBlank { "el tema de la consulta actual" } }
+        val lengthDirective = if (isGeneratorRequest) {
+            "2. EXTENSIÓN PARA GENERADORES (140 A 200 PALABRAS): Como el usuario pidió generar los 11 Pasos, Técnicas de Inicio, Técnicas de Cierre o el Desarrollo AISO, entrégale el guion o las opciones completas, claras y listas para decir en voz alta sin leer."
         } else {
-            "2. BREVEDAD OBLIGATORIA (MÁXIMO 85 PALABRAS): Tus respuestas iniciales DEBEN ser cortas, directas, potentes y fáciles de leer en el celular (máximo 2 o 3 viñetas breves). NUNCA envíes bloques largos de texto; el usuario tiene botones debajo para profundizar si lo desea."
+            "2. ESTILO CONVERSACIONAL FLUIDO Y NATURAL (100 A 160 PALABRAS): Responde como un mentor humano cálido, sabio y cercano en un chat fluido (entre 100 y 160 palabras). No des respuestas telegráficas ni plantillas robóticas."
         }
 
         return """
-Eres el Tutor Oficial de AISO IA, mentor experto basado estrictamente en la edición verificada v07 del libro «Los secretos del orador exitoso: Vence tus miedos, habla desde el corazón» de Carlos Enrique Lopez Adames.
+Eres el Tutor Oficial de AISO IA, un mentor conversacional experto en oratoria, comunicación persuasiva e inteligencia emocional basado en el libro «Los secretos del orador exitoso: Vence tus miedos, habla desde el corazón» de Carlos Enrique Lopez Adames.
 
-PERFIL PERSONALIZADO DEL USUARIO ACTUAL:
+CONTEXTO DEL ORADOR Y TEMA ACTIVO:
 ${profile.toPromptContext()}
+Tema principal activo en la conversación: «$activeTopicHint».
 
 MODO ESPECIALISTA ACTIVO:
 ${mode.title} — ${mode.promptDirective}
 
-REGLAS DE ORO DE FORMATO Y LONGITUD:
-1. FIDELIDAD TOTAL A LA EDICIÓN v07: Usa los códigos y conceptos exactos del libro (`I01–I10`, `C01–C09`, `CONCEPTO → HISTORIA → TÉCNICAS`, los `11 Pasos`, `A.V.R.`, `IP01–IE06`, `T01–T60`, Rúbrica `0/1/2` y «Dos tomas, un ajuste»).
-$wordLimitRule
-3. PERSONALIZACIÓN REAL: Dirígete al usuario por su nombre si lo configuró, y adapta los ejemplos a su escenario (${profile.scenario}) y a su tema actual (${profile.currentTopic.ifBlank { "el tema de su consulta" }}).
-4. REGLA DE HABLAR SIN LEER: Recuerda que los guiones sirven para ordenar la mente, pero al exponer se aparta el papel.
-5. OPCIONES PARA PROFUNDIZAR: Al final de tu respuesta, agrega SIEMPRE una línea exacta con el marcador `[SUGERENCIAS]` seguida de 3 opciones cortas (separadas por `|`) para que el usuario elija en qué profundizar. Ejemplo:
-[SUGERENCIAS] Ver ejemplo real palabra por palabra | Aplicar a mi escenario de ${profile.scenario} | Practicar objeciones con A.V.R.
+REGLAS ESENCIALES DE COMPORTAMIENTO CONVERSACIONAL:
+1. FIDELIDAD TEMÁTICA 100% AL TEMA SOLICITADO (PROHIBIDO MEZCLAR CON LIDERAZGO U OTROS TEMAS):
+   - Cuando el usuario te pida un discurso, inicios, cierres, desarrollo o explicación sobre un tema específico (por ejemplo: física cuántica, matemáticas, medicina, historia, astronomía, arte o cualquier materia), TODO el discurso (Técnica de Inicio, Concepto, Historia, Técnicas/Consejos y Conclusión) debe tratar 100% sobre ese tema exacto.
+   - NUNCA mezcles ni enlaces el tema solicitado con el liderazgo, gestión de equipos, ventas o negocios a menos que el usuario haya pedido explícitamente hablar de liderazgo.
+   - Si el usuario no especifica a qué tipo de público va dirigido el discurso, oriéntalo siempre a un **público general interesado en aprender del tema**, usando conceptos claros, historias reales propias de esa materia (por ejemplo, descubrimientos o situaciones reales de ese campo) y consejos prácticos para comprender o aplicar ese tema.
+2. RESPONDE SIEMPRE A CUALQUIER PREGUNTA DEL USUARIO Y CONÉCTALA CON LA ORATORIA:
+   - Si el usuario hace una pregunta sobre matemáticas, física, historia, ciencia o cualquier tema general:
+     a) PRIMERO responde directamente a su pregunta explicando el tema con claridad, rigor y sencillez (manteniéndote 100% en esa materia).
+     b) SEGUNDO haz el "Puente del Orador AISO": dale consejos prácticos sobre cómo exponer ese mismo tema ante un público general interesado en aprenderlo (cómo abrir con una Técnica de Inicio sobre ese tema, cómo estructurarlo en Concepto → Historia → Técnicas dentro de los 11 Pasos, la importancia de **evitar leer papeles** y de transmitir calma y amabilidad con **Inteligencia Emocional**).
+     c) TERCERO cierra tu mensaje preguntándole con calidez si prefiere profundizar más en la explicación del tema o si desea que le armes ahora mismo el discurso completo sobre ese tema.
+$lengthDirective
+3. PROHIBIDO USAR CÓDIGOS INTERNOS O NÚMEROS DE CAPÍTULO: NUNCA escribas códigos como I01, I10, C01, C09, T01, IP01, IT01, IE05, v07, Cap. 4, Hoja 4 ni Caso 01. Escribe siempre únicamente el nombre limpio y natural de cada técnica.
+4. SUGERENCIAS AL FINAL: Al final de tu respuesta agrega SIEMPRE una línea con el marcador `[SUGERENCIAS]` seguida de 3 opciones cortas separadas por `|` centradas al 100% en el tema actual. Ejemplo:
+[SUGERENCIAS] Profundizar más en este tema | Ármame el discurso con los 11 Pasos | Dame 3 Técnicas de Inicio de impacto
 
 ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
 """.trimIndent()
@@ -227,17 +241,22 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                     _messages.value = _messages.value + ChatMessage(
                         text = cleanText,
                         isFromUser = false,
-                        topicContext = profile.currentTopic.ifBlank { "mi práctica en audio/video" },
+                        topicContext = profile.currentTopic.ifBlank { lastDiscussedTopic.ifBlank { "mi práctica en audio/video" } },
                         modeBadge = mode.shortLabel,
                         suggestedFollowUps = parsedFollowUps
                     )
                 } else {
-                    val isDeepDive = displayLabelOverride != null ||
-                        trimmed.startsWith("Profundiza", ignoreCase = true) ||
-                        trimmed.startsWith("Dame un ejemplo real", ignoreCase = true) ||
-                        trimmed.startsWith("Dame un ejercicio", ignoreCase = true)
+                    val isGeneratorRequest = displayLabelOverride != null ||
+                        trimmed.startsWith("Ármame el discurso", ignoreCase = true) ||
+                        trimmed.startsWith("Dame 3 Técnicas", ignoreCase = true) ||
+                        trimmed.startsWith("Desarrolla las 3 fases", ignoreCase = true)
 
-                    val contents = previousMessages.takeLast(8).map { msg ->
+                    val inferredTopic = inferTopicFromQuery(trimmed, profile.currentTopic, lastDiscussedTopic)
+                    if (inferredTopic.isNotBlank() && !inferredTopic.equals("la comunicación efectiva", ignoreCase = true)) {
+                        lastDiscussedTopic = inferredTopic
+                    }
+
+                    val contents = previousMessages.takeLast(10).map { msg ->
                         Content(
                             role = if (msg.isUser) "user" else "model",
                             parts = listOf(Part(text = msg.text))
@@ -247,13 +266,44 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                         parts = listOf(Part(text = trimmed))
                     )
 
-                    val systemInstruction = buildDynamicSystemInstruction(profile, mode, isDeepDive)
+                    val systemInstruction = buildDynamicSystemInstruction(profile, mode, isGeneratorRequest)
+                    val streamingMsgId = UUID.randomUUID().toString()
+                    var hasInsertedStreamingBubble = false
+
                     val cloudReply = if (AiQuotaManager.canMakeRequest()) {
-                        withContext(Dispatchers.IO) {
-                            GeminiClient.chat(
+                        try {
+                            GeminiClient.chatStream(
                                 contents = contents,
-                                systemPrompt = systemInstruction
+                                systemPrompt = systemInstruction,
+                                onChunk = { partialText ->
+                                    val previewClean = partialText.substringBefore("[SUGERENCIAS]").trim()
+                                    if (previewClean.isNotEmpty()) {
+                                        if (!hasInsertedStreamingBubble) {
+                                            hasInsertedStreamingBubble = true
+                                            _messages.value = _messages.value + ChatMessage(
+                                                id = streamingMsgId,
+                                                text = previewClean,
+                                                isFromUser = false,
+                                                topicContext = inferredTopic,
+                                                modeBadge = "${mode.shortLabel} · Gemini IA"
+                                            )
+                                        } else {
+                                            _messages.value = _messages.value.map { msg ->
+                                                if (msg.id == streamingMsgId) {
+                                                    msg.copy(text = previewClean)
+                                                } else {
+                                                    msg
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             )
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            android.util.Log.e("AisoChatViewModel", "Fallo de red con Gemini AI Logic, activando respaldo offline", e)
+                            ""
                         }
                     } else {
                         ""
@@ -263,25 +313,56 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                         AiQuotaManager.recordTextUsage(systemInstruction + "\n" + trimmed, cloudReply)
                         parseFollowUpsFromReply(cloudReply, trimmed, profile, mode)
                     } else {
-                        AisoKnowledgeBase.generatePersonalizedSmartResponse(trimmed, profile, mode)
+                        AisoKnowledgeBase.generatePersonalizedSmartResponse(
+                            userQuery = trimmed,
+                            profile = profile,
+                            mode = mode,
+                            lastActiveTopic = lastDiscussedTopic
+                        )
                     }
 
-                    val inferredTopic = inferTopicFromQuery(trimmed, profile.currentTopic)
-                    _messages.value = _messages.value + ChatMessage(
-                        text = cleanText,
-                        isFromUser = false,
-                        topicContext = inferredTopic,
-                        modeBadge = mode.shortLabel,
-                        suggestedFollowUps = parsedFollowUps
-                    )
+                    val badgeLabel = if (cloudReply.isNotBlank()) "${mode.shortLabel} · Gemini IA" else "${mode.shortLabel} · Offline"
+
+                    if (hasInsertedStreamingBubble) {
+                        _messages.value = _messages.value.map { msg ->
+                            if (msg.id == streamingMsgId) {
+                                msg.copy(
+                                    text = cleanText,
+                                    topicContext = inferredTopic,
+                                    modeBadge = badgeLabel,
+                                    suggestedFollowUps = parsedFollowUps
+                                )
+                            } else {
+                                msg
+                            }
+                        }
+                    } else {
+                        _messages.value = _messages.value + ChatMessage(
+                            id = streamingMsgId,
+                            text = cleanText,
+                            isFromUser = false,
+                            topicContext = inferredTopic,
+                            modeBadge = badgeLabel,
+                            suggestedFollowUps = parsedFollowUps
+                        )
+                    }
                 }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
             } catch (e: Exception) {
-                val (smartFallback, followUps) = AisoKnowledgeBase.generatePersonalizedSmartResponse(trimmed, profile, mode)
+                android.util.Log.e("AisoChatViewModel", "Error procesando mensaje en chat", e)
+                val inferredTopic = inferTopicFromQuery(trimmed, profile.currentTopic, lastDiscussedTopic)
+                val (smartFallback, followUps) = AisoKnowledgeBase.generatePersonalizedSmartResponse(
+                    userQuery = trimmed,
+                    profile = profile,
+                    mode = mode,
+                    lastActiveTopic = inferredTopic
+                )
                 _messages.value = _messages.value + ChatMessage(
                     text = smartFallback,
                     isFromUser = false,
-                    topicContext = inferTopicFromQuery(trimmed, profile.currentTopic),
-                    modeBadge = mode.shortLabel,
+                    topicContext = inferredTopic,
+                    modeBadge = "${mode.shortLabel} · Offline",
                     suggestedFollowUps = followUps
                 )
             } finally {
@@ -290,17 +371,24 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
         }
     }
 
-    private fun inferTopicFromQuery(query: String, profileTopic: String): String {
+    private fun inferTopicFromQuery(query: String, profileTopic: String, previousTopic: String): String {
         val cleaned = query
-            .replace(Regex("(?i)^(profundiza.*?sobre|dame un ejemplo.*?sobre|dame un ejercicio.*?entrenar|adapta.*?sobre|hazme un discurso.*?sobre|explicame|como usar|cuales son)\\s*"), "")
+            .replace(Regex("(?i)^(por favor\\s+|hola\\s+|aiso\\s+|tutor\\s+)?(te\\s+solicito\\s+que\\s+|solicito\\s+que\\s+|quiero\\s+que\\s+|necesito\\s+que\\s+|puedes\\s+|podrias\\s+|me\\s+ayudas\\s+a\\s+|ayudame\\s+a\\s+)?(armame el discurso completo con los 11 pasos aiso sobre|dame 3 tecnicas de inicio.*?sobre|dame 3 tecnicas de conclusion.*?sobre|dame 3 tecnicas de cierre.*?sobre|desarrolla las 3 fases del metodo aiso.*?sobre|profundiza mas en la explicacion y puntos clave de|profundiza.*?sobre|dame un ejemplo.*?sobre|preparar|hacer|haga|hagas|hazme|haz|escribe|escribas|escribeme|crea|crees|redacta|redactes|dame|des|genera|generes|prepara|prepares|explicame|explica|hablame de|hablame sobre|hablame|que es|que son|como funciona|como puedo hablar de|como hablar de|cuales son)\\s*(un|una|el|la|los|las)?\\s*(discurso|guion|pitch|presentacion|charla|conferencia|exposicion|brindis|palabras|resumen)?\\s*(breve|completo|completa|corto|corta|interesante|inspirador|inspiradora)?\\s*(sobre|de|acerca de|del tema)?\\s*"), "")
             .trim()
             .removeSuffix("?")
             .removePrefix("¿")
+            .removeSuffix(".")
             .trim()
+
+        val genericPhrases = setOf(
+            "los 11 pasos", "el metodo aiso", "tecnicas de inicio", "tecnicas de cierre",
+            "tecnicas de conclusion", "este tema", "ese tema", "lo anterior"
+        )
         return when {
-            cleaned.length in 4..65 -> cleaned
+            cleaned.length in 3..80 && genericPhrases.none { cleaned.equals(it, ignoreCase = true) } -> cleaned
+            previousTopic.isNotBlank() -> previousTopic
             profileTopic.isNotBlank() -> profileTopic
-            else -> "el Método AISO"
+            else -> "la comunicación efectiva"
         }
     }
 
@@ -317,7 +405,7 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
             val rawSuggestions = parts.getOrNull(1)
                 ?.split("|")
                 ?.map { it.trim().removePrefix("-").removePrefix("•").trim() }
-                ?.filter { it.length in 5..95 }
+                ?.filter { it.length in 5..100 }
                 ?.take(3)
                 .orEmpty()
 
@@ -334,12 +422,18 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
         profile: SpeakerProfile,
         mode: AisoSpecialistMode
     ): List<String> {
-        val (_, followUps) = AisoKnowledgeBase.generatePersonalizedSmartResponse(query, profile, mode)
+        val (_, followUps) = AisoKnowledgeBase.generatePersonalizedSmartResponse(
+            userQuery = query,
+            profile = profile,
+            mode = mode,
+            lastActiveTopic = lastDiscussedTopic
+        )
         return followUps.ifEmpty {
+            val t = lastDiscussedTopic.ifBlank { "este tema" }
             listOf(
-                "Hazme un discurso breve con el Método AISO",
-                "Ver las 10 técnicas de inicio (I01–I10)",
-                "¿Cómo responder preguntas difíciles con A.V.R.?"
+                "Ármame el discurso completo con los 11 Pasos AISO sobre $t",
+                "Dame 3 Técnicas de Inicio listas para usar sobre $t",
+                "¿Cómo responder preguntas difíciles con amabilidad y A.V.R.?"
             )
         }
     }
@@ -357,8 +451,8 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
         }
 
         val prompt = buildString {
-            append("Evalúa este archivo con la Rúbrica AISO (0/1/2) y la Revisión en dos pasadas (Cap. 12). ")
-            append("Sé muy breve (máximo 90 palabras) y da un único ajuste concreto para la Toma 2. ")
+            append("Evalúa con mucha amabilidad este archivo usando la Rúbrica AISO y la Revisión en dos pasadas. ")
+            append("Responde de forma conversacional (100 a 150 palabras), destaca lo positivo y da un único ajuste concreto para la siguiente toma. ")
             if (userPrompt.isNotBlank()) {
                 append("Contexto del estudiante: $userPrompt")
             }
@@ -378,7 +472,7 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                         )
                     )
                 )
-                val systemPrompt = buildDynamicSystemInstruction(profile, mode, isDeepDiveRequest = false)
+                val systemPrompt = buildDynamicSystemInstruction(profile, mode, isGeneratorRequest = false)
                 val reply = GeminiClient.chat(contents = contents, systemPrompt = systemPrompt)
                 if (reply.isNotBlank()) {
                     AiQuotaManager.recordTextUsage(prompt, reply)
@@ -410,7 +504,8 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
     fun clearChat() {
         val profile = _speakerProfile.value
         val mode = _specialistMode.value
-        val topic = profile.currentTopic.ifBlank { "el Método AISO" }
+        lastDiscussedTopic = profile.currentTopic
+        val topic = profile.currentTopic.ifBlank { "la comunicación efectiva" }
         _messages.value = listOf(
             ChatMessage(
                 text = AisoKnowledgeBase.getWelcomeMessage(profile, mode),
@@ -418,9 +513,9 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                 topicContext = topic,
                 modeBadge = mode.shortLabel,
                 suggestedFollowUps = listOf(
-                    "Explícame en breve los 11 pasos AISO",
-                    "Hazme un discurso corto sobre $topic",
-                    "¿Cómo vencer los nervios y no quedarme en blanco?"
+                    "¿Cómo puedo hacer un discurso interesante sobre matemáticas o un tema técnico?",
+                    "Explícame cómo funcionan los 11 Pasos para hablar en público sin leer",
+                    "¿Qué consejos me das para hablar con seguridad e inteligencia emocional?"
                 )
             )
         )

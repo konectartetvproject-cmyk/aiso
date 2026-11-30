@@ -64,4 +64,12 @@ object Routes {
     const val FINANCES = "finances"
     const val PUBLIC_SPEAKING_GUIDE = "public_speaking_guide"
     const val GENERAL_CULTURE = "general_culture"
+    const val AI_ENGLISH_TUTOR = "ai_english_tutor"
+    const val AI_LEARN_ANYTHING = "ai_learn_anything"
+    const val SCAN_AND_LEARN = "scan_and_learn"
+    const val YOUTUBE_LEARN = "youtube_learn"
+    const val GEOPOLITICS = "geopolitics"
+    const val LIVE_THE_BOOK = "live_the_book"
+    const val AI_MASTERY = "ai_mastery"
+    const val HISTORY_INTERVIEW = "history_interview"
 }

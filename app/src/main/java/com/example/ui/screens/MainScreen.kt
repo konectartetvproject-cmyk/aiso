@@ -70,7 +70,8 @@ data class HubCategory(
     val subtitle: String,
     val icon: ImageVector,
     val accentColor: Color,
-    val items: List<FeatureItem>
+    val items: List<FeatureItem>,
+    val doubleRowCarousel: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -193,13 +194,159 @@ fun MainScreen(
     // 6 Secciones principales organizadas a lo largo de la pantalla, con desplazamiento lateral en cada una (5-6 elementos por sección)
     val categories = remember {
         listOf(
-            // 1. ENTRENAMIENTO EN VIVO & IA
+            // 1. APRENDER & FORMACIÓN TEÓRICA
             HubCategory(
-                title = "1. Práctica en Vivo & IA",
+                title = "1. Academia & Formación",
+                subtitle = "Metodología del libro 'Los secretos del orador exitoso'",
+                icon = Icons.Default.School,
+                accentColor = Color(0xFF4338CA),
+                doubleRowCarousel = true,
+                items = listOf(
+                    FeatureItem(
+                        title = "Aprende lo que sea",
+                        subtitle = "La mejor herramienta educativa de la historia",
+                        icon = Icons.Default.Psychology,
+                        badge = "INDUCTIVO IA",
+                        cardGradient = listOf(Color(0xFF3B0764), Color(0xFF6D28D9)),
+                        iconBgColor = Color(0xFFC084FC),
+                        onClick = { onNavigateToRoute("ai_learn_anything") }
+                    ),
+                    FeatureItem(
+                        title = "Escanea y Aprende con AISO IA",
+                        subtitle = "Convierte PDFs, fotos o apuntes en clases interactivas",
+                        icon = Icons.Default.DocumentScanner,
+                        badge = "FOTO / PDF + IA",
+                        cardGradient = listOf(Color(0xFF0C4A6E), Color(0xFF0284C7)),
+                        iconBgColor = Color(0xFF38BDF8),
+                        onClick = { onNavigateToRoute("scan_and_learn") }
+                    ),
+                    FeatureItem(
+                        title = "De YouTube a Lección IA",
+                        subtitle = "Pega cualquier enlace y conviértelo en una clase interactiva",
+                        icon = Icons.Default.OndemandVideo,
+                        badge = "YOUTUBE + IA",
+                        cardGradient = listOf(Color(0xFF881337), Color(0xFFE11D48)),
+                        iconBgColor = Color(0xFFFB7185),
+                        onClick = { onNavigateToRoute("youtube_learn") }
+                    ),
+                    FeatureItem(
+                        title = "Geopolítica en Primera Persona",
+                        subtitle = "Ponte en los zapatos del poder y entiende los conflictos globales",
+                        icon = Icons.Default.Public,
+                        badge = "SIMULADOR IA",
+                        cardGradient = listOf(Color(0xFF0F172A), Color(0xFF1E3A8A)),
+                        iconBgColor = Color(0xFFF59E0B),
+                        onClick = { onNavigateToRoute("geopolitics") }
+                    ),
+                    FeatureItem(
+                        title = "Vive el Libro",
+                        subtitle = "Convierte cualquier libro en práctica real con IA",
+                        icon = Icons.Default.AutoStories,
+                        badge = "LIBROS + IA",
+                        cardGradient = listOf(Color(0xFF78350F), Color(0xFFB45309)),
+                        iconBgColor = Color(0xFFFBBF24),
+                        onClick = { onNavigateToRoute("live_the_book") }
+                    ),
+                    FeatureItem(
+                        title = "Entrevista a la Historia",
+                        subtitle = "Conversa con mentes maestras y resuelve sus dilemas",
+                        icon = Icons.Default.AccountBalance,
+                        badge = "HISTORIA VIVA",
+                        cardGradient = listOf(Color(0xFF451A03), Color(0xFFB45309)),
+                        iconBgColor = Color(0xFFFBBF24),
+                        onClick = { onNavigateToRoute("history_interview") }
+                    ),
+                    FeatureItem(
+                        title = "Aprende sobre IA",
+                        subtitle = "Domina AI Studio para crear apps, sitios web y herramientas a tu medida",
+                        icon = Icons.Default.RocketLaunch,
+                        badge = "AI STUDIO",
+                        cardGradient = listOf(Color(0xFF0F172A), Color(0xFF0284C7)),
+                        iconBgColor = Color(0xFF38BDF8),
+                        onClick = { onNavigateToRoute("ai_mastery") }
+                    ),
+                    FeatureItem(
+                        title = "Aprende Inglés con IA",
+                        subtitle = "Dile qué quieres aprender hoy y practica con sonido, ejercicios y voz",
+                        icon = Icons.Default.AutoAwesome,
+                        badge = "IA + VOZ",
+                        cardGradient = listOf(Color(0xFF065F46), Color(0xFF0D9488)),
+                        iconBgColor = Color(0xFF34D399),
+                        onClick = { onNavigateToRoute("ai_english_tutor") }
+                    ),
+                    FeatureItem(
+                        title = "Taller de Oratoria",
+                        subtitle = "Ruta de aprendizaje guiada paso a paso por módulos",
+                        icon = Icons.Default.AutoFixHigh,
+                        badge = "CURSO",
+                        cardGradient = listOf(Color(0xFF312E81), Color(0xFF4338CA)),
+                        iconBgColor = Color(0xFF818CF8),
+                        onClick = { selectedTab = 0 }
+                    ),
+                    FeatureItem(
+                        title = "Guía Paso a Paso (11 Fases)",
+                        subtitle = "Desde la preparación psicológica hasta los aplausos",
+                        icon = Icons.Default.MenuBook,
+                        badge = null,
+                        cardGradient = listOf(Color(0xFF065F46), Color(0xFF059669)),
+                        iconBgColor = Color(0xFF34D399),
+                        onClick = { onNavigateToRoute("public_speaking_guide") }
+                    ),
+                    FeatureItem(
+                        title = "Cultura General",
+                        subtitle = "Referencias de historia y ciencia para nutrir tus ideas",
+                        icon = Icons.Default.LocalLibrary,
+                        badge = null,
+                        cardGradient = listOf(Color(0xFF1E3A8A), Color(0xFF2563EB)),
+                        iconBgColor = Color(0xFF60A5FA),
+                        onClick = { onNavigateToRoute("general_culture") }
+                    ),
+                    FeatureItem(
+                        title = "Oratoria en Inglés",
+                        subtitle = "Presentaciones internacionales y dicción en inglés",
+                        icon = Icons.Default.Language,
+                        badge = null,
+                        cardGradient = listOf(Color(0xFF581C87), Color(0xFF7C3AED)),
+                        iconBgColor = Color(0xFFA78BFA),
+                        onClick = { selectedTab = 4 }
+                    ),
+                    FeatureItem(
+                        title = "Simulador de Audiencias",
+                        subtitle = "Preguntas difíciles con voz (Ernesto, Susana y Nicanor)",
+                        icon = Icons.Default.Groups,
+                        badge = "CON VOZ",
+                        cardGradient = listOf(Color(0xFF0F766E), Color(0xFF0D9488)),
+                        iconBgColor = Color(0xFF2DD4BF),
+                        onClick = { onNavigateToAudienceSimulator() }
+                    ),
+                    FeatureItem(
+                        title = "Participantes Tóxicos",
+                        subtitle = "Identifica a Ernesto el Erudito y Susana la Sniper",
+                        icon = Icons.Default.PersonOff,
+                        badge = null,
+                        cardGradient = listOf(Color(0xFF991B1B), Color(0xFFB91C1C)),
+                        iconBgColor = Color(0xFFF87171),
+                        onClick = { onNavigateToToxic() }
+                    )
+                )
+            ),
+
+            // 2. ENTRENAMIENTO EN VIVO & IA
+            HubCategory(
+                title = "2. Práctica en Vivo & IA",
                 subtitle = "Cámara frontal, visión artificial y coaching",
                 icon = Icons.Default.Videocam,
                 accentColor = Color(0xFFE11D48),
                 items = listOf(
+                    FeatureItem(
+                        title = "Aprende lo que sea",
+                        subtitle = "La mejor herramienta educativa de la historia",
+                        icon = Icons.Default.Psychology,
+                        badge = "INDUCTIVO IA",
+                        cardGradient = listOf(Color(0xFF3B0764), Color(0xFF6D28D9)),
+                        iconBgColor = Color(0xFFC084FC),
+                        onClick = { onNavigateToRoute("ai_learn_anything") }
+                    ),
                     FeatureItem(
                         title = "AISO Live + Teleprompter",
                         subtitle = "Cámara, teleprompter bajo lente, PPM y detector de muletillas",
@@ -217,6 +364,15 @@ fun MainScreen(
                         cardGradient = listOf(Color(0xFF78350F), Color(0xFFB45309)),
                         iconBgColor = Color(0xFFFBBF24),
                         onClick = { onNavigateToRoute("aiso_chat") }
+                    ),
+                    FeatureItem(
+                        title = "Aprende Inglés con IA",
+                        subtitle = "Dile qué quieres aprender hoy y practica con sonido, ejercicios y voz",
+                        icon = Icons.Default.Language,
+                        badge = "IA + VOZ",
+                        cardGradient = listOf(Color(0xFF065F46), Color(0xFF0D9488)),
+                        iconBgColor = Color(0xFF34D399),
+                        onClick = { onNavigateToRoute("ai_english_tutor") }
                     ),
                     FeatureItem(
                         title = "Espejo Corporal 180°",
@@ -257,9 +413,9 @@ fun MainScreen(
                 )
             ),
 
-            // 2. INSPIRACIÓN & HISTORIAS
+            // 3. INSPIRACIÓN & HISTORIAS
             HubCategory(
-                title = "2. Inspiración & Historias",
+                title = "3. Inspiración & Historias",
                 subtitle = "Historias visuales, afirmaciones y discursos",
                 icon = Icons.Default.FormatQuote,
                 accentColor = Color(0xFFD97706),
@@ -317,70 +473,6 @@ fun MainScreen(
                         cardGradient = listOf(Color(0xFF713F12), Color(0xFFA16207)),
                         iconBgColor = Color(0xFFFACC15),
                         onClick = { selectedTab = 5 }
-                    )
-                )
-            ),
-
-            // 3. APRENDER & FORMACIÓN TEÓRICA
-            HubCategory(
-                title = "3. Academia & Formación",
-                subtitle = "Metodología del libro 'Los secretos del orador exitoso'",
-                icon = Icons.Default.School,
-                accentColor = Color(0xFF4338CA),
-                items = listOf(
-                    FeatureItem(
-                        title = "Taller de Oratoria",
-                        subtitle = "Ruta de aprendizaje guiada paso a paso por módulos",
-                        icon = Icons.Default.AutoFixHigh,
-                        badge = "CURSO",
-                        cardGradient = listOf(Color(0xFF312E81), Color(0xFF4338CA)),
-                        iconBgColor = Color(0xFF818CF8),
-                        onClick = { selectedTab = 0 }
-                    ),
-                    FeatureItem(
-                        title = "Guía Paso a Paso (11 Fases)",
-                        subtitle = "Desde la preparación psicológica hasta los aplausos",
-                        icon = Icons.Default.MenuBook,
-                        badge = null,
-                        cardGradient = listOf(Color(0xFF065F46), Color(0xFF059669)),
-                        iconBgColor = Color(0xFF34D399),
-                        onClick = { onNavigateToRoute("public_speaking_guide") }
-                    ),
-                    FeatureItem(
-                        title = "Cultura General",
-                        subtitle = "Referencias de historia y ciencia para nutrir tus ideas",
-                        icon = Icons.Default.LocalLibrary,
-                        badge = null,
-                        cardGradient = listOf(Color(0xFF1E3A8A), Color(0xFF2563EB)),
-                        iconBgColor = Color(0xFF60A5FA),
-                        onClick = { onNavigateToRoute("general_culture") }
-                    ),
-                    FeatureItem(
-                        title = "Oratoria en Inglés",
-                        subtitle = "Presentaciones internacionales y dicción en inglés",
-                        icon = Icons.Default.Language,
-                        badge = null,
-                        cardGradient = listOf(Color(0xFF581C87), Color(0xFF7C3AED)),
-                        iconBgColor = Color(0xFFA78BFA),
-                        onClick = { selectedTab = 4 }
-                    ),
-                    FeatureItem(
-                        title = "Simulador de Audiencias",
-                        subtitle = "Preguntas difíciles con voz (Ernesto, Susana y Nicanor)",
-                        icon = Icons.Default.Groups,
-                        badge = "CON VOZ",
-                        cardGradient = listOf(Color(0xFF0F766E), Color(0xFF0D9488)),
-                        iconBgColor = Color(0xFF2DD4BF),
-                        onClick = { onNavigateToAudienceSimulator() }
-                    ),
-                    FeatureItem(
-                        title = "Participantes Tóxicos",
-                        subtitle = "Identifica a Ernesto el Erudito y Susana la Sniper",
-                        icon = Icons.Default.PersonOff,
-                        badge = null,
-                        cardGradient = listOf(Color(0xFF991B1B), Color(0xFFB91C1C)),
-                        iconBgColor = Color(0xFFF87171),
-                        onClick = { onNavigateToToxic() }
                     )
                 )
             ),
@@ -766,26 +858,139 @@ fun MainScreen(
             contentPadding = PaddingValues(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // 1. BANNER COMPACTO Y PROPORCIONADO DE ACCESO A TUTOR AISO IA
+            // 1. BANNER PRINCIPAL DESTACADO: APRENDE LO QUE SEA + TUTOR AISO IA
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .clickable { onNavigateToRoute("aiso_chat") }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        shadowElevation = 3.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF312E81), Color(0xFF4338CA), Color(0xFF4F46E5))
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 11.dp)
+                            .padding(horizontal = 20.dp)
+                            .testTag("top_banner_learn_anything")
+                            .clickable { onNavigateToRoute("ai_learn_anything") }
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF3B0764), Color(0xFF6D28D9), Color(0xFF4338CA))
+                                    )
+                                )
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.18f))
+                                            .border(1.dp, Color(0xFFFDE047), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Psychology,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFDE047),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "Aprende lo que sea",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = Color(0xFFFDE047)
+                                            ) {
+                                                Text(
+                                                    text = "IA",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color(0xFF1E1B4B),
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "La mejor herramienta educativa de la historia",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFFDDD6FE),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.White,
+                                    shadowElevation = 1.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Aprender",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF5B21B6),
+                                            maxLines = 1
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = null,
+                                            tint = Color(0xFF5B21B6),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .clickable { onNavigateToRoute("aiso_chat") }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF312E81), Color(0xFF4338CA), Color(0xFF4F46E5))
+                                    )
+                                )
+                                .padding(horizontal = 14.dp, vertical = 11.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -869,6 +1074,116 @@ fun MainScreen(
                                         tint = Color(0xFF4338CA),
                                         modifier = Modifier.size(12.dp)
                                     )
+                                }
+                            }
+                        }
+                    }
+                    }
+
+                    // BANNER DE APRENDE INGLÉS CON IA ABAJO DE TUTOR AISO IA
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .testTag("top_banner_english_ai")
+                            .clickable { onNavigateToRoute("ai_english_tutor") }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF064E3B), Color(0xFF047857), Color(0xFF0D9488))
+                                    )
+                                )
+                                .padding(horizontal = 14.dp, vertical = 11.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.18f))
+                                            .border(1.dp, Color(0xFF6EE7B7), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Language,
+                                            contentDescription = null,
+                                            tint = Color(0xFF6EE7B7),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "Aprende Inglés con IA",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = Color(0xFF6EE7B7)
+                                            ) {
+                                                Text(
+                                                    text = "IA + VOZ",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color(0xFF064E3B),
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "Ejercicios con respuesta, sonido interactivo y pronunciación",
+                                            fontSize = 11.sp,
+                                            color = Color.White.copy(alpha = 0.9f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.White,
+                                    shadowElevation = 1.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Practicar",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF047857),
+                                            maxLines = 1
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = null,
+                                            tint = Color(0xFF047857),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -998,43 +1313,74 @@ fun AutoScrollingCategorySection(
     category: HubCategory,
     isAutoScrolling: Boolean
 ) {
-    val listState = rememberLazyListState()
+    val listStateTop = rememberLazyListState()
+    val listStateBottom = rememberLazyListState()
+
+    val splitIndex = remember(category.items.size, category.doubleRowCarousel) {
+        if (category.doubleRowCarousel && category.items.size > 1) {
+            (category.items.size + 1) / 2
+        } else {
+            category.items.size
+        }
+    }
+    val topItems = remember(category.items, splitIndex) {
+        category.items.take(splitIndex)
+    }
+    val bottomItems = remember(category.items, splitIndex) {
+        if (category.doubleRowCarousel) category.items.drop(splitIndex) else emptyList()
+    }
 
     // Desplazamiento lateral suave y continuo SOLAMENTE cuando esta sección está centrada
-    LaunchedEffect(isAutoScrolling) {
+    LaunchedEffect(isAutoScrolling, category.doubleRowCarousel) {
         if (!isAutoScrolling) return@LaunchedEffect
 
         // Pausa breve para estabilizar tras el desplazamiento vertical
         kotlinx.coroutines.delay(300L)
-        var movingForward = true
+        var movingForwardTop = true
+        var movingForwardBottom = true
 
         while (isActive && isAutoScrolling) {
-            if (!listState.isScrollInProgress) {
-                if (movingForward) {
-                    if (listState.canScrollForward) {
-                        listState.dispatchRawDelta(2.5f)
-                    } else if (listState.canScrollBackward) {
-                        // Llegó al extremo derecho: pausar y regresar hacia la izquierda
+            if (!listStateTop.isScrollInProgress) {
+                if (movingForwardTop) {
+                    if (listStateTop.canScrollForward) {
+                        listStateTop.dispatchRawDelta(2.5f)
+                    } else if (listStateTop.canScrollBackward) {
                         kotlinx.coroutines.delay(1400L)
-                        movingForward = false
+                        movingForwardTop = false
                     }
                 } else {
-                    if (listState.canScrollBackward) {
-                        listState.dispatchRawDelta(-2.5f)
-                    } else if (listState.canScrollForward) {
-                        // Llegó al extremo izquierdo: pausar y volver a avanzar hacia la derecha
+                    if (listStateTop.canScrollBackward) {
+                        listStateTop.dispatchRawDelta(-2.5f)
+                    } else if (listStateTop.canScrollForward) {
                         kotlinx.coroutines.delay(1400L)
-                        movingForward = true
+                        movingForwardTop = true
                     }
                 }
             }
+
+            if (category.doubleRowCarousel && bottomItems.isNotEmpty() && !listStateBottom.isScrollInProgress) {
+                if (movingForwardBottom) {
+                    if (listStateBottom.canScrollForward) {
+                        listStateBottom.dispatchRawDelta(2.2f)
+                    } else if (listStateBottom.canScrollBackward) {
+                        movingForwardBottom = false
+                    }
+                } else {
+                    if (listStateBottom.canScrollBackward) {
+                        listStateBottom.dispatchRawDelta(-2.2f)
+                    } else if (listStateBottom.canScrollForward) {
+                        movingForwardBottom = true
+                    }
+                }
+            }
+
             kotlinx.coroutines.delay(20L)
         }
     }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Encabezado de la Sección
         Row(
@@ -1109,15 +1455,29 @@ fun AutoScrollingCategorySection(
             }
         }
 
-        // Carrusel con Desplazamiento Lateral Automático y Manual
+        // Carrusel 1 (Superior) con Desplazamiento Lateral Automático y Manual
         LazyRow(
-            state = listState,
+            state = listStateTop,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            items(category.items) { item ->
+            items(topItems) { item ->
                 HorizontalScrollCard(item = item)
+            }
+        }
+
+        // Carrusel 2 (Inferior) cuando la sección es de doble altura (Academia & Formación)
+        if (category.doubleRowCarousel && bottomItems.isNotEmpty()) {
+            LazyRow(
+                state = listStateBottom,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(bottomItems) { item ->
+                    HorizontalScrollCard(item = item)
+                }
             }
         }
     }
