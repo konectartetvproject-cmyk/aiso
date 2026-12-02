@@ -271,7 +271,7 @@ class YoutubeLearnViewModel : ViewModel() {
                 val detectedTitle = oEmbedMeta?.title.orEmpty()
                 val detectedAuthor = oEmbedMeta?.authorName.orEmpty()
 
-                _loadingStageMessage.value = "Analizando audio y contenido visual del video con Gemini IA..."
+                _loadingStageMessage.value = "Analizando audio y contenido visual del video con AISO IA..."
 
                 if (!AiQuotaManager.canMakeRequest()) {
                     val offline = buildFallbackLessonForVideo(canonicalUrl, videoId, detectedTitle, detectedAuthor, depth, exerciseBatchCounter)

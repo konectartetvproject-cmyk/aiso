@@ -17,10 +17,14 @@ import com.example.ui.screens.english.AiEnglishTutorScreen
 import com.example.ui.screens.finance.FinanceScreen
 import com.example.ui.screens.learn.AiLearnAnythingScreen
 import com.example.ui.screens.learn.AiMasteryScreen
+import com.example.ui.screens.learn.AisoClarityGuideScreen
+import com.example.ui.screens.learn.AisoCopilotScreen
 import com.example.ui.screens.learn.GeopoliticsScreen
 import com.example.ui.screens.learn.HistoryInterviewScreen
 import com.example.ui.screens.learn.LiveTheBookScreen
 import com.example.ui.screens.learn.ScanAndLearnScreen
+import com.example.ui.screens.learn.SlideCreatorScreen
+import com.example.ui.screens.learn.StepByStepGuideScreen
 import com.example.ui.screens.learn.YoutubeLearnScreen
 import com.example.viewmodel.*
 import com.example.viewmodel.FinanceViewModel
@@ -147,6 +151,12 @@ fun AppNavGraph(
                         "live_the_book" -> navController.navigate(Routes.LIVE_THE_BOOK)
                         "ai_mastery" -> navController.navigate(Routes.AI_MASTERY)
                         "history_interview" -> navController.navigate(Routes.HISTORY_INTERVIEW)
+                        "step_by_step_guide" -> navController.navigate(Routes.STEP_BY_STEP_GUIDE)
+                        "aiso_copilot" -> navController.navigate(Routes.AISO_COPILOT)
+                        "slide_creator" -> navController.navigate(Routes.SLIDE_CREATOR)
+                        "aiso_clarity_guide" -> navController.navigate(Routes.AISO_CLARITY_GUIDE)
+                        "coach_aiso" -> navController.navigate(Routes.COACH_AISO)
+                        "aiso_smart_launcher" -> navController.navigate(Routes.AISO_SMART_LAUNCHER)
                         else -> {
                             try { navController.navigate(route) } catch (_: Exception) {}
                         }
@@ -199,7 +209,12 @@ fun AppNavGraph(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.TOXIC) { ToxicParticipantsScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.TOXIC) {
+            ToxicParticipantsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenVideoArena = { navController.navigate(Routes.TOXIC_VIDEO) }
+            )
+        }
         composable(Routes.TOXIC_VIDEO) { ToxicVideoSimulationScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.ANECDOTES) { AnecdotesScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.LIVE_DEBATE) {
@@ -258,7 +273,8 @@ fun AppNavGraph(
                 onSpeechClick = { id ->
                     historicalSpeechViewModel.selectSpeech(id)
                     navController.navigate("historical_speech_detail/$id")
-                }
+                },
+                viewModel = historicalSpeechViewModel
             )
         }
         composable(
@@ -279,7 +295,8 @@ fun AppNavGraph(
                 onPoemClick = { id ->
                     poemViewModel.selectPoem(id)
                     navController.navigate("poem_practice/$id")
-                }
+                },
+                viewModel = poemViewModel
             )
         }
         composable(
@@ -378,6 +395,59 @@ fun AppNavGraph(
         }
         composable(Routes.HISTORY_INTERVIEW) {
             HistoryInterviewScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.STEP_BY_STEP_GUIDE) {
+            StepByStepGuideScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.AISO_COPILOT) {
+            AisoCopilotScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToFeature = { featureRoute ->
+                    when (featureRoute) {
+                        "aiso_chat" -> navController.navigate(Routes.CHAT)
+                        "live", "aiso_live" -> navController.navigate(Routes.LIVE)
+                        "ai_learn_anything" -> navController.navigate(Routes.AI_LEARN_ANYTHING)
+                        "step_by_step_guide" -> navController.navigate(Routes.STEP_BY_STEP_GUIDE)
+                        "ai_english_tutor" -> navController.navigate(Routes.AI_ENGLISH_TUTOR)
+                        "scan_and_learn" -> navController.navigate(Routes.SCAN_AND_LEARN)
+                        "youtube_learn" -> navController.navigate(Routes.YOUTUBE_LEARN)
+                        "body_language" -> navController.navigate(Routes.BODY_LANGUAGE)
+                        "techniques" -> navController.navigate(Routes.TECHNIQUES)
+                        "sales_practice" -> navController.navigate(Routes.SALES_PRACTICE)
+                        "customer_service_practice" -> navController.navigate(Routes.CUSTOMER_SERVICE_PRACTICE)
+                        "finances" -> navController.navigate(Routes.FINANCES)
+                        "ai_notes" -> navController.navigate(Routes.AI_NOTES)
+                        "geopolitics" -> navController.navigate(Routes.GEOPOLITICS)
+                        "live_the_book" -> navController.navigate(Routes.LIVE_THE_BOOK)
+                        "slide_creator" -> navController.navigate(Routes.SLIDE_CREATOR)
+                        "aiso_clarity_guide" -> navController.navigate(Routes.AISO_CLARITY_GUIDE)
+                        "coach_aiso" -> navController.navigate(Routes.COACH_AISO)
+                        else -> {
+                            try { navController.navigate(featureRoute) } catch (_: Exception) {}
+                        }
+                    }
+                }
+            )
+        }
+        composable(Routes.SLIDE_CREATOR) {
+            SlideCreatorScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.AISO_CLARITY_GUIDE) {
+            AisoClarityGuideScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.COACH_AISO) {
+            CoachAisoScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.AISO_SMART_LAUNCHER) {
+            AisoSmartLauncherScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToRoute = { targetRoute ->
+                    try {
+                        navController.navigate(targetRoute)
+                    } catch (_: Exception) {
+                    }
+                }
+            )
         }
     }
 }

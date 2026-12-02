@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
@@ -21,7 +22,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -29,7 +29,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val charadesCategories = mapOf(
     "Emociones Escénicas" to listOf(
@@ -46,7 +50,7 @@ private val charadesCategories = mapOf(
         "Se apaga el micrófono en pleno clímax", "Olvidas la siguiente diapositiva",
         "Alguien interrumpe desde la primera fila", "Recibes una ovación de pie",
         "Explicas un gráfico complejo sin hablar", "Pides silencio solo con la mirada",
-        "Conectas con las tres zonas del auditorio", "Cerras una venta millonaria"
+        "Conectas con las tres zonas del auditorio", "Cierras una venta millonaria"
     )
 )
 
@@ -64,6 +68,7 @@ private val charadesConstraints = listOf(
 fun CharadesGameScreen(onBack: () -> Unit) {
     BackHandler { onBack() }
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
 
     var gameState by remember { mutableStateOf("start") }
     var selectedCategory by remember { mutableStateOf("Emociones Escénicas") }
@@ -72,8 +77,11 @@ fun CharadesGameScreen(onBack: () -> Unit) {
     var isPaused by remember { mutableStateOf(false) }
 
     var score by remember { mutableIntStateOf(0) }
+    var streak by remember { mutableIntStateOf(0) }
+    var bestStreak by remember { mutableIntStateOf(0) }
     var currentWord by remember { mutableStateOf("") }
     var currentConstraint by remember { mutableStateOf("") }
+    var isGeneratingAiCard by remember { mutableStateOf(false) }
 
     val guessedWords = remember { mutableStateListOf<String>() }
     val skippedWords = remember { mutableStateListOf<String>() }
@@ -88,6 +96,33 @@ fun CharadesGameScreen(onBack: () -> Unit) {
         }
         currentWord = next
         currentConstraint = charadesConstraints.random()
+    }
+
+    fun generateAiCharadeCard() {
+        if (isGeneratingAiCard) return
+        isGeneratingAiCard = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val prompt = """
+                    Genera una tarjeta para el juego "Charadas de Oratoria y Lenguaje Corporal" en la categoría "$selectedCategory".
+                    Línea 1: ACTUACION: <situación, emoción o personaje escénico en máximo 6 palabras>
+                    Línea 2: CONSIGNA: <instrucción física no verbal en máximo 12 palabras>
+                """.trimIndent()
+                val resp = model.generateContent(prompt).text.orEmpty()
+                val act = resp.lines().firstOrNull { it.startsWith("ACTUACION:", ignoreCase = true) }?.substringAfter(":")?.trim().orEmpty()
+                val con = resp.lines().firstOrNull { it.startsWith("CONSIGNA:", ignoreCase = true) }?.substringAfter(":")?.trim().orEmpty()
+                if (act.isNotBlank()) {
+                    currentWord = "✨ $act"
+                    currentConstraint = con.ifBlank { charadesConstraints.random() }
+                }
+            } catch (_: Exception) {
+                pickNextCard()
+            } finally {
+                isGeneratingAiCard = false
+            }
+        }
     }
 
     LaunchedEffect(gameState, timeLeft, isPaused) {
@@ -105,34 +140,54 @@ fun CharadesGameScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Charadas de Oratoria", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            "Expresión Corporal y Lenguaje No Verbal",
+                            "Charadas de Oratoria",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            "Expresión Corporal Luminosa • Rachas y Tarjetas IA",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFFB45309)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Atrás",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 actions = {
                     if (gameState == "playing") {
+                        TextButton(
+                            onClick = { generateAiCharadeCard() },
+                            enabled = !isGeneratingAiCard
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF7C3AED), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                if (isGeneratingAiCard) "IA..." else "+ Tarjeta IA",
+                                color = Color(0xFF7C3AED),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp
+                            )
+                        }
                         IconButton(onClick = { isPaused = !isPaused }) {
                             Icon(
                                 imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                contentDescription = if (isPaused) "Reanudar" else "Pausar"
+                                contentDescription = if (isPaused) "Reanudar" else "Pausar",
+                                tint = Color(0xFF1E293B)
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = Color(0xFFFFFBEB)
                 )
             )
         }
@@ -143,7 +198,11 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFFFFBEB),
+                            Color(0xFFFEF3C7),
+                            Color(0xFFFFEDD5)
+                        )
                     )
                 )
         ) {
@@ -159,7 +218,8 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFFF59E0B).copy(alpha = 0.2f),
+                            color = Color.White,
+                            border = BorderStroke(2.dp, Color(0xFFF59E0B)),
                             modifier = Modifier.size(88.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -171,23 +231,24 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             text = "Laboratorio de Lenguaje No Verbal",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
+                            color = Color(0xFF1E293B),
                             textAlign = TextAlign.Center
                         )
 
                         Text(
                             text = "El 55% del impacto escénico proviene de tu lenguaje corporal. Actúa cada emoción, arquetipo o situación sin pronunciar ni una sola palabra.",
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFF475569),
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center,
                             lineHeight = 20.sp
                         )
 
-                        // Selector de Categoría
+                        // Selector de Categoría Luminoso
                         Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                            border = BorderStroke(1.dp, Color(0xFF334155)),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            border = BorderStroke(1.5.dp, Color(0xFFFCD34D)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -196,7 +257,7 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             ) {
                                 Text(
                                     "1. ELIGE LA CATEGORÍA:",
-                                    color = Color(0xFFFBBF24),
+                                    color = Color(0xFFB45309),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -205,16 +266,16 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                     Surface(
                                         onClick = { selectedCategory = category },
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (isSelected) Color(0xFFD97706) else Color(0xFF0F172A),
+                                        color = if (isSelected) Color(0xFFD97706) else Color(0xFFFFFBEB),
                                         border = BorderStroke(
-                                            1.dp,
-                                            if (isSelected) Color(0xFFFDE68A) else Color(0xFF334155)
+                                            1.5.dp,
+                                            if (isSelected) Color(0xFFB45309) else Color(0xFFFDE68A)
                                         ),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = category,
-                                            color = Color.White,
+                                            color = if (isSelected) Color.White else Color(0xFF1E293B),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
@@ -224,7 +285,7 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             }
                         }
 
-                        // Selector de Tiempo
+                        // Selector de Tiempo Luminoso
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -235,10 +296,10 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                     onClick = { roundDuration = seconds },
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (isSel) Color(0xFF38BDF8).copy(alpha = 0.2f) else Color.Transparent,
-                                        contentColor = if (isSel) Color(0xFF38BDF8) else Color(0xFF94A3B8)
+                                        containerColor = if (isSel) Color(0xFFD97706) else Color.White,
+                                        contentColor = if (isSel) Color.White else Color(0xFF475569)
                                     ),
-                                    border = BorderStroke(1.dp, if (isSel) Color(0xFF38BDF8) else Color(0xFF334155)),
+                                    border = BorderStroke(1.5.dp, if (isSel) Color(0xFFD97706) else Color(0xFFFCD34D)),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text("${seconds}s", fontWeight = FontWeight.ExtraBold)
@@ -251,6 +312,8 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                         Button(
                             onClick = {
                                 score = 0
+                                streak = 0
+                                bestStreak = 0
                                 timeLeft = roundDuration
                                 isPaused = false
                                 guessedWords.clear()
@@ -258,7 +321,7 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                 pickNextCard()
                                 gameState = "playing"
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -268,7 +331,7 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                 "¡Subir al Escenario!",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0F172A)
+                                color = Color.White
                             )
                         }
                     }
@@ -288,33 +351,48 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                color = Color(0xFF1E293B),
+                                color = Color.White,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFF334155))
+                                border = BorderStroke(1.5.dp, Color(0xFFFCD34D)),
+                                shadowElevation = 2.dp
                             ) {
-                                Text(
-                                    text = "Aciertos: $score",
-                                    color = Color(0xFF4ADE80),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "🏆 Puntos: $score",
+                                        color = Color(0xFF047857),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp
+                                    )
+                                    if (streak > 1) {
+                                        Text(
+                                            text = "🔥 x$streak",
+                                            color = Color(0xFFD97706),
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
                             }
 
                             Surface(
-                                color = if (timeLeft <= 10) Color(0xFF7F1D1D) else Color(0xFF1E293B),
+                                color = if (timeLeft <= 10) Color(0xFFFFE4E6) else Color.White,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, if (timeLeft <= 10) Color(0xFFF87171) else Color(0xFF38BDF8))
+                                border = BorderStroke(1.5.dp, if (timeLeft <= 10) Color(0xFFE11D48) else Color(0xFF0284C7)),
+                                shadowElevation = 2.dp
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = if (isPaused) "PAUSA" else "${timeLeft}s",
-                                        color = Color.White,
+                                        color = if (timeLeft <= 10) Color(0xFFBE123C) else Color(0xFF1E293B),
                                         fontWeight = FontWeight.Black,
                                         fontSize = 16.sp
                                     )
@@ -322,15 +400,16 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             }
                         }
 
-                        // Tarjeta Principal de Actuación
+                        // Tarjeta Principal de Actuación Luminosa de Alto Contraste
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .padding(vertical = 20.dp),
                             shape = RoundedCornerShape(28.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                            border = BorderStroke(2.dp, Color(0xFFF59E0B))
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                            border = BorderStroke(2.5.dp, Color(0xFFF59E0B))
                         ) {
                             Column(
                                 modifier = Modifier
@@ -340,12 +419,13 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Surface(
-                                    color = Color(0xFFF59E0B).copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(8.dp)
+                                    color = Color(0xFFFEF3C7),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFF59E0B))
                                 ) {
                                     Text(
                                         text = selectedCategory.uppercase(),
-                                        color = Color(0xFFFBBF24),
+                                        color = Color(0xFFB45309),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -356,19 +436,19 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                     text = currentWord,
                                     fontSize = 30.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = Color.White,
+                                    color = Color(0xFF1E293B),
                                     textAlign = TextAlign.Center,
                                     lineHeight = 36.sp
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
                                 Surface(
-                                    color = Color(0xFF0F172A),
+                                    color = Color(0xFFF0F9FF),
                                     shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, Color(0xFF334155))
+                                    border = BorderStroke(1.5.dp, Color(0xFF38BDF8))
                                 ) {
                                     Text(
                                         text = "🎯 Consigna: $currentConstraint",
-                                        color = Color(0xFF38BDF8),
+                                        color = Color(0xFF0369A1),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
@@ -388,36 +468,39 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             Button(
                                 onClick = {
                                     view.playSoundEffect(SoundEffectConstants.CLICK)
+                                    streak = 0
                                     skippedWords.add(currentWord)
                                     pickNextCard()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48)),
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(60.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = null)
+                                Icon(Icons.Default.Close, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Pasar", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Pasar", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
 
                             Button(
                                 onClick = {
                                     view.playSoundEffect(SoundEffectConstants.CLICK)
-                                    score++
+                                    streak++
+                                    if (streak > bestStreak) bestStreak = streak
+                                    score += 1 + (streak / 3)
                                     guessedWords.add(currentWord)
                                     pickNextCard()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(60.dp)
                             ) {
-                                Icon(Icons.Default.Check, contentDescription = null)
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("¡Logrado!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("¡Logrado!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
                     }
@@ -437,20 +520,21 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                             text = "¡Ronda Completada!",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = Color(0xFF1E293B)
                         )
                         Text(
-                            text = "$score interpretaciones logradas",
-                            fontSize = 26.sp,
+                            text = "$score pts • Mejor Racha: 🔥 x$bestStreak",
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFFBBF24)
+                            color = Color(0xFFD97706),
+                            textAlign = TextAlign.Center
                         )
 
                         if (guessedWords.isNotEmpty() || skippedWords.isNotEmpty()) {
                             Card(
                                 shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                                border = BorderStroke(1.dp, Color(0xFF334155)),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                border = BorderStroke(1.5.dp, Color(0xFFFCD34D)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -460,14 +544,16 @@ fun CharadesGameScreen(onBack: () -> Unit) {
                                     if (guessedWords.isNotEmpty()) {
                                         Text(
                                             "✅ Logradas (${guessedWords.size}): ${guessedWords.joinToString(", ")}",
-                                            color = Color(0xFF86EFAC),
+                                            color = Color(0xFF047857),
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp
                                         )
                                     }
                                     if (skippedWords.isNotEmpty()) {
                                         Text(
                                             "⏭️ Pasadas (${skippedWords.size}): ${skippedWords.joinToString(", ")}",
-                                            color = Color(0xFFFCA5A5),
+                                            color = Color(0xFFBE123C),
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp
                                         )
                                     }
@@ -479,15 +565,15 @@ fun CharadesGameScreen(onBack: () -> Unit) {
 
                         Button(
                             onClick = { gameState = "start" },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF0F172A))
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Nueva Ronda", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                            Text("Nueva Ronda", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         }
                     }
                 }

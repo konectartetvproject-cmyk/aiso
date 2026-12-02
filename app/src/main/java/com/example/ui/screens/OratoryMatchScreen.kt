@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.viewmodel.MatchItemType
 import com.example.viewmodel.OratoryMatchViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,10 +43,34 @@ fun OratoryMatchScreen(
 ) {
     BackHandler { onBack() }
     val state by viewModel.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var aiCustomTip by remember { mutableStateOf<String?>(null) }
+    var isGeneratingTip by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!state.isPlaying && !state.isGameOver) {
             viewModel.startGame(1)
+        }
+    }
+
+    fun generateAiOratoryPrinciple() {
+        if (isGeneratingTip) return
+        isGeneratingTip = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val resp = model.generateContent(
+                    "Dame un principio poderoso de 1 frase (máximo 20 palabras) sobre la Trinidad de la Influencia (Inteligencia Intrapersonal, Interpersonal o Emocional) del libro Los secretos del orador exitoso."
+                ).text?.trim().orEmpty()
+                if (resp.isNotBlank()) {
+                    aiCustomTip = resp
+                }
+            } catch (_: Exception) {
+                aiCustomTip = "La Trinidad de la Influencia une tu dominio interior, tu empatía con la audiencia y tu regulación emocional."
+            } finally {
+                isGeneratingTip = false
+            }
         }
     }
 
@@ -52,35 +79,47 @@ fun OratoryMatchScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Oratory Match", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            "Nivel ${state.level} • Conecta Conceptos del Orador",
+                            "Oratory Match",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            "Nivel ${state.level} • Conecta Conceptos en Cascada",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFFEA580C)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { generateAiOratoryPrinciple() },
+                        enabled = !isGeneratingTip
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = "Principio IA", tint = Color(0xFF7C3AED))
+                    }
                     IconButton(onClick = { viewModel.showHint() }) {
-                        Icon(Icons.Default.Lightbulb, contentDescription = "Pista", tint = Color(0xFFFBBF24))
+                        Icon(Icons.Default.Lightbulb, contentDescription = "Pista", tint = Color(0xFFD97706))
                     }
                     IconButton(
                         onClick = { viewModel.shuffleBoard() },
                         enabled = state.shufflesLeft > 0
                     ) {
-                        Icon(Icons.Default.Shuffle, contentDescription = "Mezclar")
+                        Icon(Icons.Default.Shuffle, contentDescription = "Mezclar", tint = Color(0xFF0284C7))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = Color(0xFFFFF7ED)
                 )
             )
         }
@@ -91,7 +130,11 @@ fun OratoryMatchScreen(
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFFFF7ED),
+                            Color(0xFFFFEDD5),
+                            Color(0xFFFEF3C7)
+                        )
                     )
                 )
         ) {
@@ -102,11 +145,12 @@ fun OratoryMatchScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // HUD de Puntuación, Meta y Movimientos
+                // HUD de Puntuación, Meta y Movimientos Luminoso
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.5.dp, Color(0xFFFED7AA)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -116,23 +160,23 @@ fun OratoryMatchScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("PUNTUACIÓN / META", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("PUNTUACIÓN / META", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = "${state.score} / ${state.targetScore}",
-                                    color = Color.White,
+                                    color = Color(0xFF1E293B),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
                             if (state.lastCombo > 1) {
                                 Surface(
-                                    color = Color(0xFFF59E0B).copy(alpha = 0.2f),
+                                    color = Color(0xFFFEF3C7),
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, Color(0xFFFBBF24))
+                                    border = BorderStroke(1.dp, Color(0xFFF59E0B))
                                 ) {
                                     Text(
-                                        text = "🔥 Cascada x${state.lastCombo}",
-                                        color = Color(0xFFFBBF24),
+                                        text = "🔥 Combo Cascada x${state.lastCombo}",
+                                        color = Color(0xFFB45309),
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 12.sp,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -140,10 +184,10 @@ fun OratoryMatchScreen(
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("MOVIMIENTOS", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("MOVIMIENTOS", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = "${state.moves}",
-                                    color = if (state.moves <= 5) Color(0xFFF87171) else Color(0xFF38BDF8),
+                                    color = if (state.moves <= 5) Color(0xFFE11D48) else Color(0xFFEA580C),
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -157,17 +201,18 @@ fun OratoryMatchScreen(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = Color(0xFF10B981),
-                            trackColor = Color(0xFF0F172A)
+                            color = Color(0xFFEA580C),
+                            trackColor = Color(0xFFFFEDD5)
                         )
                     }
                 }
 
-                // Tablero 6x6 Responsivo
+                // Tablero 6x6 Responsivo sobre Superficie Marfil Luminosa
                 Card(
                     shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                    border = BorderStroke(2.dp, Color(0xFF334155)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(2.dp, Color(0xFFFDBA74)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
@@ -199,9 +244,9 @@ fun OratoryMatchScreen(
                                     }
                                     val borderColor by animateColorAsState(
                                         targetValue = when {
-                                            isSelected -> Color.White
-                                            isHint -> Color(0xFFFBBF24)
-                                            else -> tileColor.copy(alpha = 0.6f)
+                                            isSelected -> Color(0xFF1E293B)
+                                            isHint -> Color(0xFFD97706)
+                                            else -> tileColor.copy(alpha = 0.85f)
                                         },
                                         label = "tile_border"
                                     )
@@ -213,8 +258,8 @@ fun OratoryMatchScreen(
                                             .scale(scale)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(
-                                                if (item.type == MatchItemType.EMPTY) Color(0xFF1E293B).copy(alpha = 0.3f)
-                                                else tileColor.copy(alpha = if (isSelected) 0.95f else 0.78f)
+                                                if (item.type == MatchItemType.EMPTY) Color(0xFFFFF7ED)
+                                                else tileColor.copy(alpha = if (isSelected) 1f else 0.88f)
                                             )
                                             .border(
                                                 width = if (isSelected || isHint) 2.5.dp else 1.dp,
@@ -253,8 +298,9 @@ fun OratoryMatchScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF1E293B),
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f)),
+                        color = Color.White,
+                        border = BorderStroke(1.5.dp, Color(0xFFFDBA74)),
+                        shadowElevation = 2.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -264,20 +310,20 @@ fun OratoryMatchScreen(
                             Icon(
                                 Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = Color(0xFFFBBF24),
+                                tint = Color(0xFFEA580C),
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = state.activeTipTitle,
-                                    color = Color(0xFFFBBF24),
+                                    text = if (aiCustomTip != null) "✨ Sabiduría AISO Generada con IA" else state.activeTipTitle,
+                                    color = Color(0xFFEA580C),
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.sp
                                 )
                                 Text(
-                                    text = state.activeTipBody,
-                                    color = Color(0xFFE2E8F0),
+                                    text = aiCustomTip ?: state.activeTipBody,
+                                    color = Color(0xFF334155),
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp
                                 )
@@ -294,8 +340,11 @@ fun OratoryMatchScreen(
                         OutlinedButton(
                             onClick = { viewModel.showHint() },
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFFFBBF24)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFBBF24)),
+                            border = BorderStroke(1.5.dp, Color(0xFFD97706)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = Color(0xFFB45309)
+                            ),
                             modifier = Modifier.weight(1f).height(46.dp)
                         ) {
                             Icon(Icons.Default.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -307,8 +356,11 @@ fun OratoryMatchScreen(
                             onClick = { viewModel.shuffleBoard() },
                             enabled = state.shufflesLeft > 0,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
+                            border = BorderStroke(1.5.dp, Color(0xFF0284C7)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = Color(0xFF0284C7)
+                            ),
                             modifier = Modifier.weight(1f).height(46.dp)
                         ) {
                             Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -323,17 +375,18 @@ fun OratoryMatchScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.82f))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.45f))
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(
-                            1.5.dp,
-                            if (state.isLevelWon) Color(0xFF10B981) else Color(0xFFEF4444)
+                            2.dp,
+                            if (state.isLevelWon) Color(0xFF10B981) else Color(0xFFEA580C)
                         ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -346,7 +399,7 @@ fun OratoryMatchScreen(
                                 text = if (state.isLevelWon) "¡Nivel ${state.level} Superado!" else "¡Sin Movimientos!",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -354,7 +407,7 @@ fun OratoryMatchScreen(
                                 text = "Puntuación: ${state.score} / ${state.targetScore}",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFBBF24)
+                                color = Color(0xFFEA580C)
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(
@@ -362,16 +415,17 @@ fun OratoryMatchScreen(
                                     if (state.isLevelWon) viewModel.nextLevel() else viewModel.startGame(1)
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (state.isLevelWon) Color(0xFF10B981) else Color(0xFF38BDF8)
+                                    containerColor = if (state.isLevelWon) Color(0xFF059669) else Color(0xFFEA580C)
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().height(52.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     if (state.isLevelWon) "Siguiente Nivel (${state.level + 1})" else "Jugar de Nuevo",
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
                                 )
                             }
                         }

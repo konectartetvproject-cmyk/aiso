@@ -23,6 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.launch
 
 data class RhetoricalQuestion(
     val sentence: String,
@@ -89,54 +93,101 @@ val rhetoricalQuestionsLevel2 = listOf(
         sentence = "«Lo he repetido un millón de veces en la junta»",
         icon = Icons.Default.Bolt,
         correctFigure = "Hipérbole",
-        options = listOf("Pregunta Retórica", "Hipérbole", "Símil", "Anáfora"),
-        explanation = "Hipérbole: Exagera la cifra («un millón de veces») para enfatizar urgencia."
+        options = listOf("Símil", "Hipérbole", "Pregunta Retórica", "Metáfora"),
+        explanation = "Hipérbole: Exageración numérica evidente para enfatizar la insistencia del mensaje."
     ),
     RhetoricalQuestion(
-        sentence = "«Un argumento claro como el agua cristalina»",
-        icon = Icons.Default.WaterDrop,
+        sentence = "«Su voz resonó fuerte como un trueno en el auditorio»",
+        icon = Icons.Default.Cloud,
         correctFigure = "Símil",
-        options = listOf("Símil", "Metáfora", "Hipérbole", "Anáfora"),
-        explanation = "Símil: Usa el conector «como» para comparar la claridad del argumento con el agua."
+        options = listOf("Metáfora", "Anáfora", "Símil", "Hipérbole"),
+        explanation = "Símil: Comparación directa mediante el conector «como»."
     ),
     RhetoricalQuestion(
-        sentence = "«Tengo un sueño hoy... Tengo un sueño mañana...»",
-        icon = Icons.Default.Repeat,
-        correctFigure = "Anáfora",
-        options = listOf("Símil", "Hipérbole", "Metáfora", "Anáfora"),
-        explanation = "Anáfora inmortalizada por Martin Luther King Jr.: repite el inicio para crear cadencia emocional."
-    ),
-    RhetoricalQuestion(
-        sentence = "«¿Quién de ustedes quiere duplicar sus resultados este año?»",
-        icon = Icons.Default.QuestionMark,
+        sentence = "«¿Quién no desea ser escuchado con respeto cuando toma la palabra?»",
+        icon = Icons.Default.Psychology,
         correctFigure = "Pregunta Retórica",
-        options = listOf("Anáfora", "Pregunta Retórica", "Símil", "Metáfora"),
-        explanation = "Pregunta Retórica de apertura: involucra el cerebro del espectador desde el segundo uno."
+        options = listOf("Pregunta Retórica", "Metáfora", "Símil", "Hipérbole"),
+        explanation = "Pregunta Retórica: Conecta con un deseo universal del auditorio sin requerir respuesta en voz alta."
+    ),
+    RhetoricalQuestion(
+        sentence = "«Cree en tu historia, cree en tu preparación, cree en tu impacto»",
+        icon = Icons.Default.FormatQuote,
+        correctFigure = "Anáfora",
+        options = listOf("Hipérbole", "Símil", "Anáfora", "Metáfora"),
+        explanation = "Anáfora combinada con ritmo ternario: repite «Cree en tu...» para grabar la idea en la memoria."
     )
-)
-
-val gameLevels = listOf(
-    rhetoricalQuestionsLevel1,
-    rhetoricalQuestionsLevel2
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
+fun RhetoricalFiguresGameScreen(
+    onBack: () -> Unit
+) {
     BackHandler { onBack() }
+    val scope = rememberCoroutineScope()
+    val gameLevels = listOf(rhetoricalQuestionsLevel1, rhetoricalQuestionsLevel2)
+
     var currentLevelIndex by remember { mutableIntStateOf(0) }
     var currentQuestionIndex by remember { mutableIntStateOf(0) }
+    var customAiQuestion by remember { mutableStateOf<RhetoricalQuestion?>(null) }
+    var isGeneratingAi by remember { mutableStateOf(false) }
+
     var lives by remember { mutableIntStateOf(3) }
     var score by remember { mutableIntStateOf(0) }
     var streak by remember { mutableIntStateOf(0) }
+    var bestStreak by remember { mutableIntStateOf(0) }
     var selectedOption by remember { mutableStateOf<String?>(null) }
     var gameState by remember { mutableStateOf("playing") }
 
     val currentLevelQuestions = gameLevels.getOrNull(currentLevelIndex) ?: emptyList()
-    val currentQuestion = currentLevelQuestions.getOrNull(currentQuestionIndex)
+    val currentQuestion = customAiQuestion ?: currentLevelQuestions.getOrNull(currentQuestionIndex)
+
+    fun generateAiRhetoricalChallenge() {
+        if (isGeneratingAi) return
+        isGeneratingAi = true
+        scope.launch {
+            try {
+                val figures = listOf("Metáfora", "Símil", "Hipérbole", "Anáfora", "Pregunta Retórica", "Tricolon")
+                val targetFigure = figures.random()
+                val distractors = figures.filter { it != targetFigure }.shuffled().take(3)
+                val allOptions = (distractors + targetFigure).shuffled()
+
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val prompt = """
+                    Crea un ejemplo inspirador de oratoria (1 oración) que utilice la figura retórica "$targetFigure", y en la segunda línea explica brevemente por qué es "$targetFigure".
+                    Formato exacto de 2 líneas:
+                    FRASE: <oración sin comillas>
+                    EXPLICACION: <explicación breve de 1 línea>
+                """.trimIndent()
+                val resp = model.generateContent(prompt).text.orEmpty()
+                val fLine = resp.lines().firstOrNull { it.startsWith("FRASE:", ignoreCase = true) }?.substringAfter(":")?.trim().orEmpty()
+                val eLine = resp.lines().firstOrNull { it.startsWith("EXPLICACION:", ignoreCase = true) }?.substringAfter(":")?.trim().orEmpty()
+                if (fLine.isNotBlank()) {
+                    customAiQuestion = RhetoricalQuestion(
+                        sentence = fLine,
+                        icon = Icons.Default.AutoAwesome,
+                        correctFigure = targetFigure,
+                        options = allOptions,
+                        explanation = eLine.ifBlank { "$targetFigure: Aplicada magistralmente para elevar el impacto persuasivo." }
+                    )
+                    selectedOption = null
+                }
+            } catch (_: Exception) {
+                // ignore
+            } finally {
+                isGeneratingAi = false
+            }
+        }
+    }
 
     fun nextQuestion() {
         selectedOption = null
+        if (customAiQuestion != null) {
+            customAiQuestion = null
+            return
+        }
         if (currentQuestionIndex < currentLevelQuestions.size - 1) {
             currentQuestionIndex++
         } else if (currentLevelIndex < gameLevels.size - 1) {
@@ -153,23 +204,52 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Figuras Retóricas", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            if (currentLevelIndex == 0) "Nivel 1: Maestría Verbal" else "Nivel 2: Simbología y Ritmo",
+                            "Figuras Retóricas",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            if (customAiQuestion != null) "✨ Reto Generado por IA"
+                            else if (currentLevelIndex == 0) "Nivel 1: Maestría Verbal"
+                            else "Nivel 2: Simbología y Ritmo",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFF6D28D9)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Atrás",
+                            tint = Color(0xFF1E293B)
+                        )
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = { generateAiRhetoricalChallenge() },
+                        enabled = !isGeneratingAi
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "Reto IA",
+                            tint = Color(0xFF7C3AED),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            if (isGeneratingAi) "IA..." else "+ Reto IA",
+                            color = Color(0xFF7C3AED),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    containerColor = Color(0xFFF5F3FF)
                 )
             )
         }
@@ -180,7 +260,11 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFF5F3FF),
+                            Color(0xFFEDE9FE),
+                            Color(0xFFFDF4FF)
+                        )
                     )
                 )
         ) {
@@ -192,24 +276,37 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // HUD Superior
+                // HUD Superior Luminoso
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = Color(0xFF1E293B),
+                        color = Color.White,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF334155))
+                        border = BorderStroke(1.5.dp, Color(0xFFDDD6FE)),
+                        shadowElevation = 2.dp
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Puntos: $score", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text("🏆 Puntos: $score", fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E293B))
                             if (streak > 1) {
-                                Text("🔥 x$streak", fontWeight = FontWeight.Black, color = Color(0xFFFBBF24))
+                                Surface(
+                                    color = Color(0xFFFEF3C7),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        "🔥 Combo x$streak",
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFB45309),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -219,7 +316,7 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                             Icon(
                                 imageVector = if (i <= lives) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Vida",
-                                tint = if (i <= lives) Color(0xFFEF4444) else Color.Gray,
+                                tint = if (i <= lives) Color(0xFFE11D48) else Color(0xFFCBD5E1),
                                 modifier = Modifier.size(26.dp).padding(horizontal = 2.dp)
                             )
                         }
@@ -236,16 +333,17 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = Color(0xFF8B5CF6),
-                    trackColor = Color(0xFF1E293B)
+                    color = Color(0xFF7C3AED),
+                    trackColor = Color(0xFFDDD6FE)
                 )
 
                 if (currentQuestion != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                        border = BorderStroke(1.5.dp, Color(0xFF8B5CF6))
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        border = BorderStroke(2.dp, Color(0xFF8B5CF6))
                     ) {
                         Column(
                             modifier = Modifier
@@ -254,8 +352,8 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "PREGUNTA ${currentQuestionIndex + 1} DE ${currentLevelQuestions.size}",
-                                color = Color(0xFFC4B5FD),
+                                text = if (customAiQuestion != null) "✨ RETO DINÁMICO IA" else "PREGUNTA ${currentQuestionIndex + 1} DE ${currentLevelQuestions.size}",
+                                color = Color(0xFF7C3AED),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -263,15 +361,15 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                             if (currentQuestion.icon != null) {
                                 Box(
                                     modifier = Modifier
-                                        .size(76.dp)
-                                        .background(Color(0xFF8B5CF6).copy(alpha = 0.2f), RoundedCornerShape(18.dp)),
+                                        .size(72.dp)
+                                        .background(Color(0xFFEDE9FE), RoundedCornerShape(18.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = currentQuestion.icon,
                                         contentDescription = null,
-                                        modifier = Modifier.size(44.dp),
-                                        tint = Color(0xFFC4B5FD)
+                                        modifier = Modifier.size(40.dp),
+                                        tint = Color(0xFF7C3AED)
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -281,14 +379,14 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                                 text = "«${currentQuestion.sentence}»",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 textAlign = TextAlign.Center,
                                 lineHeight = 28.sp
                             )
                         }
                     }
 
-                    // Opciones con coloración inmediata
+                    // Opciones Luminosas con coloración inmediata
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -299,16 +397,22 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                             val isCorrectOption = option == currentQuestion.correctFigure
 
                             val bgColor = when {
-                                !isAnswered -> Color(0xFF1E293B)
-                                isCorrectOption -> Color(0xFF064E3B)
-                                isThisSelected -> Color(0xFF7F1D1D)
-                                else -> Color(0xFF0F172A)
+                                !isAnswered -> Color.White
+                                isCorrectOption -> Color(0xFFD1FAE5)
+                                isThisSelected -> Color(0xFFFFE4E6)
+                                else -> Color(0xFFF8FAFC)
                             }
                             val borderColor = when {
-                                !isAnswered -> Color(0xFF334155)
+                                !isAnswered -> Color(0xFFC4B5FD)
                                 isCorrectOption -> Color(0xFF10B981)
-                                isThisSelected -> Color(0xFFF87171)
-                                else -> Color(0xFF1E293B)
+                                isThisSelected -> Color(0xFFE11D48)
+                                else -> Color(0xFFE2E8F0)
+                            }
+                            val textColor = when {
+                                !isAnswered -> Color(0xFF1E293B)
+                                isCorrectOption -> Color(0xFF065F46)
+                                isThisSelected -> Color(0xFF9F1239)
+                                else -> Color(0xFF64748B)
                             }
 
                             Surface(
@@ -317,6 +421,7 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                                         selectedOption = option
                                         if (isCorrectOption) {
                                             streak++
+                                            if (streak > bestStreak) bestStreak = streak
                                             score += 20 + (streak * 5)
                                         } else {
                                             streak = 0
@@ -330,6 +435,7 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                                 shape = RoundedCornerShape(14.dp),
                                 color = bgColor,
                                 border = BorderStroke(1.5.dp, borderColor),
+                                shadowElevation = if (!isAnswered) 2.dp else 0.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(54.dp)
@@ -343,15 +449,15 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                                 ) {
                                     Text(
                                         text = option,
-                                        color = Color.White,
+                                        color = textColor,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     if (isAnswered) {
                                         if (isCorrectOption) {
-                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF34D399))
+                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF059669))
                                         } else if (isThisSelected) {
-                                            Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFF87171))
+                                            Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFE11D48))
                                         }
                                     }
                                 }
@@ -365,25 +471,25 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isCorrect) Color(0xFF064E3B) else Color(0xFF450A0A)
+                                containerColor = if (isCorrect) Color(0xFFECFDF5) else Color(0xFFFFF1F2)
                             ),
                             border = BorderStroke(
-                                1.dp,
-                                if (isCorrect) Color(0xFF10B981) else Color(0xFFF87171)
+                                1.5.dp,
+                                if (isCorrect) Color(0xFF10B981) else Color(0xFFE11D48)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = if (isCorrect) "✅ ¡Exacto! ${currentQuestion.correctFigure}" else "❌ Era: ${currentQuestion.correctFigure}",
-                                    color = Color.White,
+                                    color = if (isCorrect) Color(0xFF065F46) else Color(0xFF9F1239),
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = currentQuestion.explanation,
-                                    color = Color(0xFFE2E8F0),
+                                    color = Color(0xFF334155),
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp
                                 )
@@ -391,14 +497,14 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                                 Button(
                                     onClick = { nextQuestion() },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isCorrect) Color(0xFF10B981) else Color(0xFFEF4444)
+                                        containerColor = if (isCorrect) Color(0xFF059669) else Color(0xFF7C3AED)
                                     ),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
-                                    Text("Siguiente Pregunta", fontWeight = FontWeight.ExtraBold)
+                                    Text("Siguiente Pregunta", fontWeight = FontWeight.ExtraBold, color = Color.White)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White)
                                 }
                             }
                         }
@@ -410,17 +516,18 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.85f))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.45f))
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(
-                            1.5.dp,
-                            if (gameState == "won") Color(0xFF10B981) else Color(0xFFEF4444)
+                            2.dp,
+                            if (gameState == "won") Color(0xFF10B981) else Color(0xFF7C3AED)
                         ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -433,34 +540,37 @@ fun RhetoricalFiguresGameScreen(onBack: () -> Unit) {
                                 text = if (gameState == "won") "¡Maestro de la Retórica!" else "¡Fin de la Partida!",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Puntuación Final: $score pts",
-                                fontSize = 20.sp,
+                                text = "Puntuación Final: $score pts • Mejor Racha: 🔥 x$bestStreak",
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFBBF24)
+                                color = Color(0xFF7C3AED),
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(
                                 onClick = {
                                     currentLevelIndex = 0
                                     currentQuestionIndex = 0
+                                    customAiQuestion = null
                                     lives = 3
                                     score = 0
                                     streak = 0
+                                    bestStreak = 0
                                     selectedOption = null
                                     gameState = "playing"
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().height(52.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Jugar de Nuevo", fontWeight = FontWeight.ExtraBold)
+                                Text("Jugar de Nuevo", fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
                     }

@@ -5,10 +5,15 @@ import android.media.MediaRecorder
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.util.AisoOfflineEngine
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.content
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.io.File
 
 class TongueTwisterViewModel : ViewModel() {
@@ -79,17 +84,41 @@ class TongueTwisterViewModel : ViewModel() {
         _error.value = null
         viewModelScope.launch {
             try {
-                kotlinx.coroutines.delay(400)
-                val feedback = com.example.util.AisoOfflineEngine.evaluateTongueTwister(twisterText, instruction, file.length())
-                _feedback.value = feedback
+                val feedbackText = runCatching {
+                    val audioBytes = file.readBytes()
+                    if (audioBytes.isEmpty()) null else {
+                        val model = Firebase.ai.generativeModel(modelName = "gemini-3.8-flash")
+                        val prompt = """
+                            Eres AISO IA, entrenador experto en dicción, articulación fonética y agilidad verbal ('Los secretos del orador exitoso').
+                            Escucha el audio adjunto donde el usuario pronuncia el siguiente trabalenguas:
+                            - Trabalenguas objetivo: "$twisterText"
+                            - Enfoque técnico: "$instruction"
+                            
+                            Evalúa en español con estructura clara:
+                            1. Puntuación de Dicción, Ritmo y Claridad (0 a 100%).
+                            2. Sílabas o fonemas que sonaron limpios vs aquellos donde hubo tropiezo o velocidad excesiva.
+                            3. Ejercicio correctivo práctico del libro (como la técnica del lápiz entre los dientes o lectura silábica exagerada) para dominar este trabalenguas.
+                        """.trimIndent()
+                        withTimeout(40_000L) {
+                            model.generateContent(
+                                content {
+                                    inlineData(audioBytes, "audio/mp4")
+                                    text(prompt)
+                                }
+                            ).text?.trim()?.takeIf { it.isNotBlank() }
+                        }
+                    }
+                }.getOrNull() ?: AisoOfflineEngine.evaluateTongueTwister(twisterText, instruction, file.length())
+
+                _feedback.value = feedbackText
             } catch (e: Exception) {
-                _error.value = "Error al analizar trabalenguas: ${e.message}"
+                _feedback.value = AisoOfflineEngine.evaluateTongueTwister(twisterText, instruction, file.length())
             } finally {
                 _isAnalyzing.value = false
             }
         }
     }
-    
+
     fun clearFeedback() {
         _feedback.value = null
     }

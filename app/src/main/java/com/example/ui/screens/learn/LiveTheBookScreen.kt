@@ -1537,7 +1537,7 @@ private fun BookFeynmanVoiceTabContent(
                                 strokeWidth = 2.dp
                             )
                             Text(
-                                text = "Gemini está evaluando cómo conectaste las ideas del autor...",
+                                text = "AISO IA está evaluando cómo conectaste las ideas del autor...",
                                 fontSize = 12.sp,
                                 color = Color(0xFF475569)
                             )

@@ -7,12 +7,15 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.network.Content
-import com.example.network.GeminiClient
-import com.example.network.Part
 import com.example.util.AisoOfflineEngine
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.generationConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import java.util.Locale
 
 data class ToxicInterruptionItem(
@@ -37,6 +42,8 @@ data class ToxicVideoState(
     val interruptions: List<ToxicInterruptionItem> = emptyList(),
     val isFrontCamera: Boolean = true,
     val audienceCalmScore: Int = 92,
+    val lastDefenseFeedback: String = "",
+    val isGeneratingInterruption: Boolean = false,
     val error: String? = null
 )
 
@@ -56,6 +63,39 @@ class ToxicVideoViewModel(application: Application) : AndroidViewModel(applicati
     private var accumulatedText = ""
     private var lastSentTextLength = 0
     private var periodicJob: Job? = null
+
+    private val toxicInterruptionSchema = Schema.obj(
+        properties = mapOf(
+            "sender" to Schema.string(
+                description = "Nombre del arquetipo tóxico: 'Ernesto el Erudito', 'Susana la Sniper', 'Nicanor el Negativo', 'Carlos el Cotorro', 'Pedro el Susurrador' o 'Beto el Burlón'."
+            ),
+            "senderRole" to Schema.string(
+                description = "Rol o estilo del participante tóxico en 3 palabras (ej. 'Analítico e Hiper-Técnico', 'Francotiradora Verbal', 'Escéptico Crónico')."
+            ),
+            "interruptionText" to Schema.string(
+                description = "La interrupción u objeción directa y provocadora que lanza al orador en primera persona (1 a 2 oraciones realistas)."
+            ),
+            "capoteCounterMeasure" to Schema.string(
+                description = "Cómo aplicar la técnica del Capote Verbal A.V.R. (Agradecer, Valorar, Redirigir) y el Escudo de la Serenidad ante este ataque."
+            ),
+            "calmScoreEstimate" to Schema.integer(
+                description = "Puntaje de 65 a 98 del temple escénico del orador según lo que venía diciendo."
+            ),
+            "defenseFeedback" to Schema.string(
+                description = "Breve evaluación de 1 línea sobre cómo está manejando el orador al público."
+            )
+        )
+    )
+
+    private val toxicAiModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.8-flash",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = toxicInterruptionSchema
+            }
+        )
+    }
 
     init {
         tts = TextToSpeech(application, this)
@@ -110,7 +150,8 @@ class ToxicVideoViewModel(application: Application) : AndroidViewModel(applicati
                 isRecording = true,
                 interruptions = emptyList(),
                 error = null,
-                audienceCalmScore = 92
+                audienceCalmScore = 92,
+                lastDefenseFeedback = "Escudo de la Serenidad activo. Habla con firmeza y aplica A.V.R. ante cualquier interrupción."
             )
         }
         userTranscription.value = ""
@@ -121,23 +162,23 @@ class ToxicVideoViewModel(application: Application) : AndroidViewModel(applicati
         try {
             speechRecognizer?.startListening(createRecognizerIntent())
         } catch (_: Exception) {
-            // Keep session active even if emulator lacks microphone hardware
         }
 
         periodicJob?.cancel()
         periodicJob = viewModelScope.launch {
-            delay(12_000L)
+            delay(10_000L)
             while (isActive && _state.value.isRecording) {
                 if (_state.value.interruptions.isEmpty()) {
-                    generateToxicInterruption(accumulatedText.ifBlank { "propuesta de liderazgo y comunicación" })
+                    generateToxicInterruption(accumulatedText.ifBlank { "propuesta de liderazgo y comunicación efectiva" })
                 }
                 delay(18_000L)
             }
         }
     }
 
-    fun triggerManualInterruption() {
-        val contextText = accumulatedText.ifBlank { "mi discurso ante la audiencia" }
+    fun triggerManualInterruption(customContext: String? = null) {
+        val contextText = customContext?.takeIf { it.isNotBlank() }
+            ?: accumulatedText.ifBlank { "mi discurso ante la audiencia sobre liderazgo y resultados" }
         generateToxicInterruption(contextText)
     }
 
@@ -203,60 +244,82 @@ class ToxicVideoViewModel(application: Application) : AndroidViewModel(applicati
             currentText
         }
         val newWords = remaining.split("\\s+".toRegex()).filter { it.isNotBlank() }
-        if (newWords.size >= 12) {
+        if (newWords.size >= 14 && !_state.value.isGeneratingInterruption) {
             lastSentTextLength = currentText.length
             generateToxicInterruption(remaining)
         }
     }
 
     private fun generateToxicInterruption(spokenText: String) {
+        if (_state.value.isGeneratingInterruption) return
+        _state.update { it.copy(isGeneratingInterruption = true) }
+
         viewModelScope.launch {
             try {
-                var responseText = AisoOfflineEngine.generateToxicInterruption(spokenText)
-                if (GeminiClient.isApiKeyConfigured()) {
-                    val prompt = """
-                        El orador está diciendo en vivo: "$spokenText".
-                        Actúa como uno de los participantes tóxicos del libro "Los secretos del orador exitoso" (Ernesto el Erudito, Susana la Sniper o Nicanor el Negativo) y lanza UNA sola interrupción u objeción breve, incisiva y realista (máximo 20 palabras) sin comillas.
-                    """.trimIndent()
-                    val aiResp = GeminiClient.chat(
-                        contents = listOf(Content(role = "user", parts = listOf(Part(text = prompt)))),
-                        systemPrompt = "Simulador de audiencia hostil de AISO IA."
-                    )
-                    if (!aiResp.startsWith("Error:") && aiResp.isNotBlank()) {
-                        responseText = aiResp.trim().removeSurrounding("\"")
-                    }
-                }
+                val prompt = """
+                    Eres el simulador de Público Tóxico de AISO IA basado en el libro "Los secretos del orador exitoso".
+                    El orador acaba de decir en el escenario: "$spokenText"
+                    Elige a uno de los participantes difíciles del libro (Ernesto el Erudito, Susana la Sniper, Nicanor el Negativo, Carlos el Cotorro, Pedro el Susurrador o Beto el Burlón) para que lance una interrupción realista, desafiante y contextualizada con lo que dijo el orador, junto con la estrategia exacta del Capote Verbal (A.V.R.: Agradecer, Valorar, Redirigir) para desarmarlo con elegancia.
+                """.trimIndent()
 
+                val response = withTimeout(30_000L) {
+                    toxicAiModel.generateContent(prompt)
+                }
+                val rawJson = response.text ?: throw IllegalStateException("Empty toxic AI response")
+                val json = JSONObject(rawJson)
+
+                val sender = json.optString("sender", "Susana la Sniper")
+                val role = json.optString("senderRole", "Directa y Desafiante")
+                val text = json.optString("interruptionText", "").ifBlank {
+                    AisoOfflineEngine.generateToxicInterruption(spokenText)
+                }
+                val counterMeasure = json.optString(
+                    "capoteCounterMeasure",
+                    "Capote Verbal A.V.R.: Agradece el matiz con serenidad, valora la inquietud y redirige al propósito central con un dato verificable."
+                )
+                val calmScore = json.optInt("calmScoreEstimate", 88).coerceIn(60, 99)
+                val defenseFeedback = json.optString("defenseFeedback", "")
+
+                val item = ToxicInterruptionItem(
+                    sender = sender,
+                    senderRole = role,
+                    text = text,
+                    counterMeasure = counterMeasure
+                )
+
+                _state.update {
+                    it.copy(
+                        interruptions = it.interruptions + item,
+                        audienceCalmScore = calmScore,
+                        lastDefenseFeedback = defenseFeedback.ifBlank { it.lastDefenseFeedback },
+                        isGeneratingInterruption = false
+                    )
+                }
+                toxicInterruptions.value = toxicInterruptions.value + text
+                speakInterruption(text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ToxicVideoVM", "Fallback in generateToxicInterruption", e)
+                val responseText = AisoOfflineEngine.generateToxicInterruption(spokenText)
                 val archetypes = listOf(
                     Triple(
                         "Ernesto el Erudito",
                         "Técnico y Analítico",
-                        "Técnica del Capote: Valida su precisión técnica ('Un punto muy agudo') y reconduce al propósito práctico sin debatir."
+                        "Capote A.V.R.: Agradece su precisión técnica ('Gracias por ese matiz'), valora su aporte y redirige al objetivo general sin engancharte en un debate."
                     ),
                     Triple(
                         "Susana la Sniper",
                         "Directa y Desafiante",
-                        "Técnica del Capote: Mantén una sonrisa serena y postura abierta. No te justifiques; responde con un hecho concreto."
+                        "Capote A.V.R.: Activa el Escudo de la Serenidad, haz una pausa de 2 segundos y responde con un hecho concreto sin justificarte."
                     ),
                     Triple(
                         "Nicanor el Negativo",
                         "Escéptico y Cínico",
-                        "Técnica del Capote: Reconoce la dificultad histórica pero enfócate en lo que sí está bajo nuestro control hoy."
-                    ),
-                    Triple(
-                        "Protágoras",
-                        "El Protagonista",
-                        "Técnica del Capote: Agradece su comentario brevemente y devuelve la mirada al resto del público general."
+                        "Capote A.V.R.: Valida la dificultad histórica pero pregunta qué condición concreta sí permitiría dar un primer paso hoy."
                     )
                 )
-
-                val (sender, role, counterMeasure) = when {
-                    responseText.contains("cifra", true) || responseText.contains("teoría", true) || responseText.contains("autor", true) -> archetypes[0]
-                    responseText.contains("dinero", true) || responseText.contains("éxito", true) || responseText.contains("mágica", true) -> archetypes[1]
-                    responseText.contains("país", true) || responseText.contains("tiempo", true) || responseText.contains("cambia", true) -> archetypes[2]
-                    else -> archetypes[_state.value.interruptions.size % archetypes.size]
-                }
-
+                val (sender, role, counterMeasure) = archetypes[_state.value.interruptions.size % archetypes.size]
                 val item = ToxicInterruptionItem(
                     sender = sender,
                     senderRole = role,
@@ -266,12 +329,12 @@ class ToxicVideoViewModel(application: Application) : AndroidViewModel(applicati
                 _state.update {
                     it.copy(
                         interruptions = it.interruptions + item,
-                        audienceCalmScore = (it.audienceCalmScore - 3).coerceAtLeast(68)
+                        isGeneratingInterruption = false
                     )
                 }
                 toxicInterruptions.value = toxicInterruptions.value + responseText
                 speakInterruption(responseText)
-            } catch (_: Exception) {}
+            }
         }
     }
 

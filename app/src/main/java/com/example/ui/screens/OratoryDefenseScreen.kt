@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
@@ -29,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.viewmodel.DefenseType
 import com.example.viewmodel.OratoryDefenseViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,10 +43,35 @@ fun OratoryDefenseScreen(
 ) {
     BackHandler { onBack() }
     val state by viewModel.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var aiTacticalTip by remember { mutableStateOf<String?>(null) }
+    var isGeneratingTip by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!state.isPlaying && !state.isGameOver && !state.isLevelComplete) {
             viewModel.startGame()
+        }
+    }
+
+    fun generateAiTacticalTip() {
+        if (isGeneratingTip) return
+        isGeneratingTip = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val resp = model.generateContent(
+                    "Dame un consejo táctico de 1 sola frase (máximo 18 palabras) basado en respiración diafragmática o contacto visual para superar los nervios en el escenario."
+                ).text?.trim().orEmpty()
+                if (resp.isNotBlank()) {
+                    aiTacticalTip = "✨ Táctica IA (+25 💡): $resp"
+                    viewModel.collectAllConfidence()
+                }
+            } catch (_: Exception) {
+                aiTacticalTip = "✨ Táctica IA: Coloca Respiración en la primera columna y Argumentos detrás para frenar el pánico."
+            } finally {
+                isGeneratingTip = false
+            }
         }
     }
 
@@ -50,33 +80,49 @@ fun OratoryDefenseScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Defensa del Discurso", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            "Oleada ${state.wave} • Estrategia Antinervios",
+                            "Defensa del Discurso",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            "Oleada ${state.wave} • Estrategia Antinervios Luminosa",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFF4F46E5)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { generateAiTacticalTip() },
+                        enabled = !isGeneratingTip
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "Táctica IA",
+                            tint = Color(0xFF7C3AED)
+                        )
+                    }
                     IconButton(onClick = { viewModel.toggleRemoveMode() }) {
                         Icon(
                             Icons.Default.DeleteSweep,
                             contentDescription = "Retirar técnica",
-                            tint = if (state.isRemoveMode) Color(0xFFF87171) else Color.White
+                            tint = if (state.isRemoveMode) Color(0xFFE11D48) else Color(0xFF1E293B)
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = Color(0xFFEEF2FF)
                 )
             )
         }
@@ -87,7 +133,11 @@ fun OratoryDefenseScreen(
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFEEF2FF),
+                            Color(0xFFE0E7FF),
+                            Color(0xFFF5F3FF)
+                        )
                     )
                 )
         ) {
@@ -99,9 +149,10 @@ fun OratoryDefenseScreen(
             ) {
                 // HUD de Confianza, Progreso de Oleada y Puntos
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.5.dp, Color(0xFFC7D2FE)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -111,13 +162,13 @@ fun OratoryDefenseScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                color = Color(0xFFF59E0B).copy(alpha = 0.2f),
+                                color = Color(0xFFFEF3C7),
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, Color(0xFFFBBF24))
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B))
                             ) {
                                 Text(
                                     text = "💡 Confianza: ${state.confidence}",
-                                    color = Color(0xFFFBBF24),
+                                    color = Color(0xFFB45309),
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -138,12 +189,31 @@ fun OratoryDefenseScreen(
                                 }
                             }
 
-                            Text(
-                                text = "${state.score} pts",
-                                color = Color.White,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 18.sp
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (state.defenses.size >= 3) {
+                                    Surface(
+                                        color = Color(0xFFEDE9FE),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "🔥 x${(state.defenses.size / 2).coerceAtLeast(2)}",
+                                            color = Color(0xFF7C3AED),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${state.score} pts",
+                                    color = Color(0xFF1E293B),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 18.sp
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -155,7 +225,7 @@ fun OratoryDefenseScreen(
                         ) {
                             Text(
                                 text = "Oleada ${state.wave}:",
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFF475569),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -163,14 +233,14 @@ fun OratoryDefenseScreen(
                                 progress = { waveProgress },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(7.dp)
+                                    .height(8.dp)
                                     .clip(RoundedCornerShape(4.dp)),
-                                color = Color(0xFF10B981),
-                                trackColor = Color(0xFF0F172A)
+                                color = Color(0xFF4F46E5),
+                                trackColor = Color(0xFFE0E7FF)
                             )
                             Text(
                                 text = "${(waveProgress * 100).toInt()}%",
-                                color = Color(0xFF10B981),
+                                color = Color(0xFF4F46E5),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -178,7 +248,7 @@ fun OratoryDefenseScreen(
                     }
                 }
 
-                // Selector de Técnicas de Oratoria
+                // Selector de Técnicas de Oratoria Luminoso
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -191,22 +261,22 @@ fun OratoryDefenseScreen(
                         val canAfford = state.confidence >= type.cost
                         Card(
                             modifier = Modifier
-                                .width(92.dp)
+                                .width(94.dp)
                                 .clickable { viewModel.selectDefense(type) },
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = when {
-                                    isSelected -> Color(0xFF0284C7)
-                                    canAfford -> Color(0xFF1E293B)
-                                    else -> Color(0xFF0F172A).copy(alpha = 0.6f)
+                                    isSelected -> Color(0xFF4F46E5)
+                                    canAfford -> Color.White
+                                    else -> Color(0xFFF1F5F9)
                                 }
                             ),
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
                                 color = when {
-                                    isSelected -> Color(0xFF7DD3FC)
-                                    canAfford -> Color(0xFF334155)
-                                    else -> Color(0xFF1E293B)
+                                    isSelected -> Color(0xFF4338CA)
+                                    canAfford -> Color(0xFFC7D2FE)
+                                    else -> Color(0xFFCBD5E1)
                                 }
                             )
                         ) {
@@ -220,7 +290,11 @@ fun OratoryDefenseScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = type.title,
-                                    color = if (canAfford) Color.White else Color.Gray,
+                                    color = when {
+                                        isSelected -> Color.White
+                                        canAfford -> Color(0xFF1E293B)
+                                        else -> Color(0xFF94A3B8)
+                                    },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
@@ -228,7 +302,11 @@ fun OratoryDefenseScreen(
                                 )
                                 Text(
                                     text = "${type.cost} 💡",
-                                    color = if (canAfford) Color(0xFFFBBF24) else Color.Gray,
+                                    color = when {
+                                        isSelected -> Color(0xFFFDE68A)
+                                        canAfford -> Color(0xFFD97706)
+                                        else -> Color(0xFF94A3B8)
+                                    },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -243,11 +321,11 @@ fun OratoryDefenseScreen(
                             .clickable { viewModel.toggleRemoveMode() },
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (state.isRemoveMode) Color(0xFFDC2626) else Color(0xFF1E293B)
+                            containerColor = if (state.isRemoveMode) Color(0xFFE11D48) else Color.White
                         ),
                         border = BorderStroke(
                             1.5.dp,
-                            if (state.isRemoveMode) Color(0xFFFCA5A5) else Color(0xFF334155)
+                            if (state.isRemoveMode) Color(0xFFBE123C) else Color(0xFFFECDD3)
                         )
                     ) {
                         Column(
@@ -260,13 +338,13 @@ fun OratoryDefenseScreen(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Retirar",
-                                color = Color.White,
+                                color = if (state.isRemoveMode) Color.White else Color(0xFF1E293B),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 text = "+25 💡",
-                                color = Color(0xFF86EFAC),
+                                color = if (state.isRemoveMode) Color(0xFFFECDD3) else Color(0xFF059669),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -274,30 +352,33 @@ fun OratoryDefenseScreen(
                     }
                 }
 
-                // Mensaje de estado / instrucción
+                // Mensaje de estado / consejo táctico IA
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF1E293B),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = state.statusHint,
-                        color = Color(0xFFCBD5E1),
+                        text = aiTacticalTip ?: state.statusHint,
+                        color = Color(0xFF334155),
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Tablero Táctico 6x3
+                // Tablero Táctico 6x3 Luminoso Esmeralda-Menta
                 val rows = viewModel.rows
                 val cols = viewModel.cols
 
                 Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF064E3B)),
-                    border = BorderStroke(2.dp, Color(0xFF047857)),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFD1FAE5)),
+                    border = BorderStroke(2.dp, Color(0xFF10B981)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -310,7 +391,7 @@ fun OratoryDefenseScreen(
                         val rowHeight = maxHeight / rows
                         val colWidth = maxWidth / cols
 
-                        // Cuadrícula 6x3
+                        // Cuadrícula 6x3 Luminosa
                         Column(modifier = Modifier.fillMaxSize()) {
                             for (r in 0 until rows) {
                                 Row(
@@ -328,12 +409,12 @@ fun OratoryDefenseScreen(
                                                 .padding(2.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(
-                                                    if (isEven) Color(0xFF065F46)
-                                                    else Color(0xFF047857).copy(alpha = 0.75f)
+                                                    if (isEven) Color(0xFFECFDF5)
+                                                    else Color(0xFFA7F3D0).copy(alpha = 0.65f)
                                                 )
                                                 .border(
                                                     width = 1.dp,
-                                                    color = Color(0xFF10B981).copy(alpha = 0.28f),
+                                                    color = Color(0xFF10B981).copy(alpha = 0.45f),
                                                     shape = RoundedCornerShape(10.dp)
                                                 )
                                                 .clickable { viewModel.placeDefense(c, r) },
@@ -348,9 +429,9 @@ fun OratoryDefenseScreen(
                                                     Text(existingDefense.type.icon, fontSize = 26.sp)
                                                     Text(
                                                         text = existingDefense.type.title,
-                                                        color = Color.White,
+                                                        color = Color(0xFF065F46),
                                                         fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontWeight = FontWeight.ExtraBold,
                                                         maxLines = 1
                                                     )
                                                     Spacer(modifier = Modifier.height(2.dp))
@@ -361,8 +442,8 @@ fun OratoryDefenseScreen(
                                                             .fillMaxWidth(0.75f)
                                                             .height(4.dp)
                                                             .clip(RoundedCornerShape(2.dp)),
-                                                        color = Color(0xFF4ADE80),
-                                                        trackColor = Color(0xFFEF4444)
+                                                        color = Color(0xFF059669),
+                                                        trackColor = Color(0xFFFECDD3)
                                                     )
                                                 }
                                             }
@@ -372,7 +453,7 @@ fun OratoryDefenseScreen(
                             }
                         }
 
-                        // Escudos de última línea (Lawnmowers)
+                        // Escudos de última línea
                         state.lawnmowers.forEach { lm ->
                             if (lm.active || lm.triggered) {
                                 val xPos = if (lm.triggered) lm.x else 0f
@@ -384,8 +465,8 @@ fun OratoryDefenseScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFF0284C7),
-                                        border = BorderStroke(1.dp, Color.White),
+                                        color = Color(0xFF4F46E5),
+                                        border = BorderStroke(1.5.dp, Color.White),
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -415,8 +496,9 @@ fun OratoryDefenseScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF991B1B).copy(alpha = 0.92f),
-                                    border = BorderStroke(1.dp, Color(0xFFFCA5A5))
+                                    color = Color(0xFFE11D48),
+                                    border = BorderStroke(1.5.dp, Color.White),
+                                    shadowElevation = 3.dp
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
@@ -437,8 +519,8 @@ fun OratoryDefenseScreen(
                                                 .fillMaxWidth(0.8f)
                                                 .height(3.dp)
                                                 .clip(RoundedCornerShape(2.dp)),
-                                            color = Color(0xFFFBBF24),
-                                            trackColor = Color(0xFF450A0A)
+                                            color = Color(0xFFFDE68A),
+                                            trackColor = Color(0xFF881337)
                                         )
                                     }
                                 }
@@ -455,12 +537,12 @@ fun OratoryDefenseScreen(
                                     )
                                     .size(18.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF38BDF8))
+                                    .background(Color(0xFF4F46E5))
                                     .border(1.5.dp, Color.White, CircleShape)
                             )
                         }
 
-                        // Gotas de Confianza (Tocar o esperar 3.5s para auto-recolección)
+                        // Gotas de Confianza
                         state.confidenceDrops.forEach { drop ->
                             Box(
                                 modifier = Modifier
@@ -486,17 +568,18 @@ fun OratoryDefenseScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.82f))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.45f))
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(
-                            1.5.dp,
-                            if (state.isLevelComplete) Color(0xFF10B981) else Color(0xFFEF4444)
+                            2.dp,
+                            if (state.isLevelComplete) Color(0xFF10B981) else Color(0xFFE11D48)
                         ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -509,7 +592,7 @@ fun OratoryDefenseScreen(
                                 text = if (state.isLevelComplete) "¡Oleada ${state.wave} Superada!" else "¡El Pánico Rompió tu Concentración!",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -517,7 +600,7 @@ fun OratoryDefenseScreen(
                                 text = "Puntuación: ${state.score} pts",
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFFBBF24)
+                                color = Color(0xFF4F46E5)
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(
@@ -525,16 +608,17 @@ fun OratoryDefenseScreen(
                                     if (state.isLevelComplete) viewModel.nextLevel() else viewModel.startGame()
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (state.isLevelComplete) Color(0xFF10B981) else Color(0xFF38BDF8)
+                                    containerColor = if (state.isLevelComplete) Color(0xFF059669) else Color(0xFF4F46E5)
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().height(52.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     if (state.isLevelComplete) "Siguiente Oleada (${state.wave + 1})" else "Reintentar Defensa",
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
                                 )
                             }
                         }

@@ -169,7 +169,7 @@ object GeminiClient {
             onChunk(unaryFallback)
             return unaryFallback
         }
-        throw lastError ?: IllegalStateException("No se pudo conectar con Gemini en la nube.")
+        throw lastError ?: IllegalStateException("No se pudo conectar con AISO IA en la nube.")
     }
 
     /**
@@ -310,13 +310,13 @@ object GeminiClient {
                 primaryModel.generateContent("Responde únicamente: OK")
             }
             if (!response.text.isNullOrBlank()) {
-                "✅ Tutor AISO IA Conectado en Vivo a Gemini (Firebase AI Logic • gemini-3.8-flash)."
+                "✅ Tutor AISO IA Conectado en Vivo."
             } else {
                 "✅ Motor AISO IA Activo."
             }
         } catch (e: CancellationException) {
             if (e is TimeoutCancellationException) {
-                "⏳ Tiempo de espera agotado al verificar conexión con Gemini."
+                "⏳ Tiempo de espera agotado al verificar conexión con AISO IA."
             } else {
                 throw e
             }

@@ -285,7 +285,7 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                                                 text = previewClean,
                                                 isFromUser = false,
                                                 topicContext = inferredTopic,
-                                                modeBadge = "${mode.shortLabel} · Gemini IA"
+                                                modeBadge = "${mode.shortLabel} · AISO IA"
                                             )
                                         } else {
                                             _messages.value = _messages.value.map { msg ->
@@ -321,7 +321,7 @@ ${AisoKnowledgeBase.BOOK_V07_MASTER_CONTEXT}
                         )
                     }
 
-                    val badgeLabel = if (cloudReply.isNotBlank()) "${mode.shortLabel} · Gemini IA" else "${mode.shortLabel} · Offline"
+                    val badgeLabel = if (cloudReply.isNotBlank()) "${mode.shortLabel} · AISO IA" else "${mode.shortLabel} · Offline"
 
                     if (hasInsertedStreamingBubble) {
                         _messages.value = _messages.value.map { msg ->

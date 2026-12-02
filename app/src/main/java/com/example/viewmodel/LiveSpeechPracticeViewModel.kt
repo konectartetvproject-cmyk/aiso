@@ -7,6 +7,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.util.AisoOfflineEngine
 import com.example.util.LiveSpeechAnalyzer
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.content
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.util.Locale
 
 data class LiveSpeechState(
@@ -211,27 +215,42 @@ class LiveSpeechPracticeViewModel(application: Application) : AndroidViewModel(a
         if (transcriptToAnalyze.isEmpty()) return
         lastAnalyzedTextIndex = currentState.fullTranscript.length
         frameCount++
-        
+
         _state.update { it.copy(isAnalyzing = true) }
         viewModelScope.launch {
             try {
-                delay(150)
-                val tip = AisoOfflineEngine.analyzeLiveSpeechFrame(transcriptToAnalyze, frameCount)
+                val tip = runCatching {
+                    val model = Firebase.ai.generativeModel(modelName = "gemini-3.8-flash")
+                    val prompt = """
+                        Eres AISO IA, coach de oratoria en vivo ('Los secretos del orador exitoso').
+                        Observa el fotograma de la cámara del orador y este fragmento recién dicho: "$transcriptToAnalyze" (Ritmo actual: ${currentState.paceWpm} PPM, Muletillas: ${currentState.fillerCount}).
+                        Da UN SOLO consejo táctico en tiempo real (máximo 14 palabras) sobre su postura (Columna de Oro), gestos (Zona de Influencia), mirada, voz o muletillas.
+                    """.trimIndent()
+                    withTimeout(12_000L) {
+                        model.generateContent(
+                            content {
+                                image(bitmap)
+                                text(prompt)
+                            }
+                        ).text?.trim()?.takeIf { it.isNotBlank() }
+                    }
+                }.getOrNull() ?: AisoOfflineEngine.analyzeLiveSpeechFrame(transcriptToAnalyze, frameCount)
+
                 val category = when {
-                    tip.contains("Columna", ignoreCase = true) || tip.contains("Postura", ignoreCase = true) -> "POSTURA"
-                    tip.contains("Zona de Influencia", ignoreCase = true) || tip.contains("manos", ignoreCase = true) -> "GESTOS"
-                    tip.contains("mirada", ignoreCase = true) || tip.contains("contacto", ignoreCase = true) -> "MIRADA"
-                    tip.contains("muletilla", ignoreCase = true) -> "MULETILLAS"
-                    tip.contains("diafragma", ignoreCase = true) || tip.contains("ritmo", ignoreCase = true) -> "VOZ"
+                    tip.contains("Columna", ignoreCase = true) || tip.contains("Postura", ignoreCase = true) || tip.contains("hombro", ignoreCase = true) -> "POSTURA"
+                    tip.contains("Zona de Influencia", ignoreCase = true) || tip.contains("manos", ignoreCase = true) || tip.contains("gesto", ignoreCase = true) -> "GESTOS"
+                    tip.contains("mirada", ignoreCase = true) || tip.contains("contacto", ignoreCase = true) || tip.contains("cámara", ignoreCase = true) -> "MIRADA"
+                    tip.contains("muletilla", ignoreCase = true) || tip.contains("pausa", ignoreCase = true) -> "MULETILLAS"
+                    tip.contains("diafragma", ignoreCase = true) || tip.contains("ritmo", ignoreCase = true) || tip.contains("voz", ignoreCase = true) -> "VOZ"
                     else -> "ORATORIA"
                 }
-                _state.update { 
+                _state.update {
                     it.copy(
                         currentTip = tip,
                         tipCategory = category,
                         allTips = it.allTips + tip,
                         isAnalyzing = false
-                    ) 
+                    )
                 }
                 if (_state.value.isTtsEnabled && isTtsInitialized) {
                     val spokenTip = when {
@@ -239,7 +258,7 @@ class LiveSpeechPracticeViewModel(application: Application) : AndroidViewModel(a
                         tip.contains("Columna", ignoreCase = true) -> "Alinea tu columna y barbilla."
                         tip.contains("manos", ignoreCase = true) -> "Abre las manos en el plexo solar."
                         tip.contains("mirada", ignoreCase = true) -> "Mantén la mirada en el público."
-                        else -> tip
+                        else -> tip.take(80)
                     }
                     tts?.speak(spokenTip, TextToSpeech.QUEUE_FLUSH, null, "LIVE_TIP")
                 }
@@ -261,30 +280,50 @@ class LiveSpeechPracticeViewModel(application: Application) : AndroidViewModel(a
         }
         val fillerPenalty = (curr.fillerCount * 3).coerceAtMost(15)
         val calculatedScore = (baseScore - pacePenalty - fillerPenalty).coerceIn(70, 98)
-        _state.update { 
+        _state.update {
             it.copy(
-                isRecording = false, 
+                isRecording = false,
                 currentTip = "Discurso completado con éxito.",
                 speechScore = calculatedScore,
                 showSummaryDialog = true
-            ) 
+            )
         }
         generateGlobalRecommendation()
     }
 
     private fun generateGlobalRecommendation() {
-        val transcript = _state.value.fullTranscript
+        val curr = _state.value
+        val transcript = curr.fullTranscript
         if (transcript.trim().isEmpty()) {
             _state.update { it.copy(globalRecommendation = "No se detectó discurso grabado.") }
             return
         }
         viewModelScope.launch {
             try {
-                delay(300)
-                val recommendation = AisoOfflineEngine.generateLiveSpeechRecommendation(transcript)
+                val recommendation = runCatching {
+                    val model = Firebase.ai.generativeModel(modelName = "gemini-3.8-flash")
+                    val prompt = """
+                        Eres AISO IA, mentor experto en oratoria ('Los secretos del orador exitoso').
+                        Analiza este discurso practicado en vivo con cámara:
+                        - Transcripción: "$transcript"
+                        - Duración: ${curr.elapsedSeconds} segundos | Palabras: ${curr.wordCount} | Ritmo: ${curr.paceWpm} PPM
+                        - Muletillas detectadas (${curr.fillerCount}): ${curr.detectedFillers.joinToString(", ").ifBlank { "Ninguna" }}
+                        
+                        Genera un informe ejecutivo y motivador en español con:
+                        1. Evaluación de Estructura y Fuerza Persuasiva (Apertura, Cuerpo y Cierre).
+                        2. Diagnóstico de Ritmo Vocal, Pausas y Muletillas.
+                        3. Ejercicio práctico del libro (Trinidad de la Influencia, respiración de caja o sparring verbal) para su próxima presentación.
+                    """.trimIndent()
+                    withTimeout(35_000L) {
+                        model.generateContent(prompt).text?.trim()?.takeIf { it.isNotBlank() }
+                    }
+                }.getOrNull() ?: AisoOfflineEngine.generateLiveSpeechRecommendation(transcript)
+
                 _state.update { it.copy(globalRecommendation = recommendation) }
             } catch (e: Exception) {
-                _state.update { it.copy(globalRecommendation = "Error al generar informe.") }
+                _state.update {
+                    it.copy(globalRecommendation = AisoOfflineEngine.generateLiveSpeechRecommendation(transcript))
+                }
             }
         }
     }

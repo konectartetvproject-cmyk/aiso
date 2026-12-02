@@ -234,7 +234,7 @@ fun AisoChatScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Tutor AISO IA",
+                                text = "AISO IA Tutor de Oratoria",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
@@ -805,7 +805,7 @@ private fun ChatBubble(
                                 shape = RoundedCornerShape(50)
                             ) {
                                 Text(
-                                    text = message.modeBadge.ifBlank { "🎓 Tutor AISO IA" },
+                                    text = message.modeBadge.ifBlank { "🎓 AISO IA Tutor de Oratoria" },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold,

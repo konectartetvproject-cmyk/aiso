@@ -11,12 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.navigation.AppNavGraph
 import com.example.ui.theme.AISOTheme
+import com.example.util.HypnoticAmbientMusicManager
 import com.example.util.configureAppCheck
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
+        HypnoticAmbientMusicManager.init(this)
         enableEdgeToEdge()
         setContent {
             AISOTheme {
@@ -29,5 +31,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        HypnoticAmbientMusicManager.setForegroundState(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        HypnoticAmbientMusicManager.setForegroundState(false)
     }
 }

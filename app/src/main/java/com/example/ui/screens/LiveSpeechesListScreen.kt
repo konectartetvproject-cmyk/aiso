@@ -37,7 +37,8 @@ fun LiveSpeechesListScreen(
     onNavigateToCustomerServicePractice: () -> Unit,
     onNavigateToSalesPractice: () -> Unit,
     onNavigateToAisoLive: () -> Unit = {},
-    onNavigateToBodyLanguage: () -> Unit = {}
+    onNavigateToBodyLanguage: () -> Unit = {},
+    onNavigateToCoachAiso: () -> Unit = {}
 ) {
     val exercises by viewModel.exercises.collectAsState()
 
@@ -60,6 +61,64 @@ fun LiveSpeechesListScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { Spacer(modifier = Modifier.height(16.dp)) }
+            item {
+                Text(
+                    text = "Escucha Activa, Psicología y Coaching en Vivo",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onNavigateToCoachAiso),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDFA))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF0D9488)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SelfImprovement,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = "Coach AISO",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = "Un guía, mentor y amigo",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F766E)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Llamada en vivo centrada en la escucha activa, empatía, apoyo psicológico y consejos cuando los pidas.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF334155)
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 Text(
                     text = "Cámara y Video en Vivo",

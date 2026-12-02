@@ -179,7 +179,7 @@ fun TongueTwisterGameScreen(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Retroalimentación (Gemini AI)", fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                            Text("Retroalimentación (AISO IA)", fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                             Spacer(Modifier.height(8.dp))
                             Text(feedback!!, color = Color(0xFF1B5E20))
                         }

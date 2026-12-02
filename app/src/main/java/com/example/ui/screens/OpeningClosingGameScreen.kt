@@ -23,6 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.launch
 
 data class OpeningClosingQuestion(
     val title: String,
@@ -91,45 +95,108 @@ val openingClosingQuestions = listOf(
     ),
     OpeningClosingQuestion(
         title = "Anclaje Visual",
-        example = "(Levantando una llave antigua en silencio) Esta pequeña llave abrió la primera oficina de nuestra empresa...",
+        example = "Esta pequeña llave oxidada que sostengo en mi mano derecha abrió la primera oficina de nuestra empresa.",
         icon = Icons.Default.Key,
         type = "Inicio",
         specificTechnique = "Objeto en Mano",
-        options = listOf("Objeto en Mano", "Resumen Tricolon", "Llamado a la Acción", "Círculo Completo"),
-        explanation = "Mostrar un objeto físico al iniciar concentra todas las miradas y despierta curiosidad instantánea."
+        options = listOf("Objeto en Mano", "Llamado a la Acción", "Resumen Tricolon", "Cita Célebre"),
+        explanation = "Mostrar un objeto físico al inicio concentra todas las miradas del público en un punto tangible."
     ),
     OpeningClosingQuestion(
-        title = "Síntesis en 3 Pilares",
-        example = "En conclusión, llévense estas tres llaves hoy: respiren con calma, hablen sin leer y conecten con el corazón.",
-        icon = Icons.Default.Summarize,
+        title = "Síntesis Rítmica",
+        example = "Llévense hoy tres pilares: respiren con calma, miren con nobleza y hablen con verdad. ¡Hasta pronto!",
+        icon = Icons.Default.Filter3,
         type = "Conclusión",
         specificTechnique = "Resumen Tricolon",
-        options = listOf("Resumen Tricolon", "Dato Estadístico", "Objeto en Mano", "Pregunta Retórica"),
-        explanation = "El Resumen en 3 puntos (Tricolon) fija la estructura 10-80-10 en la memoria de largo plazo."
+        options = listOf("Dato Estadístico", "Objeto en Mano", "Resumen Tricolon", "Anécdota Personal"),
+        explanation = "El Resumen en 3 puntos (Tricolon) facilita que la audiencia recuerde la esencia del discurso al salir."
     )
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OpeningClosingGameScreen(onBack: () -> Unit) {
+fun OpeningClosingGameScreen(
+    onBack: () -> Unit
+) {
     BackHandler { onBack() }
+    val scope = rememberCoroutineScope()
     var currentIndex by remember { mutableIntStateOf(0) }
+    var customAiQuestion by remember { mutableStateOf<OpeningClosingQuestion?>(null) }
+    var isGeneratingAi by remember { mutableStateOf(false) }
+
     var score by remember { mutableIntStateOf(0) }
     var streak by remember { mutableIntStateOf(0) }
-    var currentPhase by remember { mutableIntStateOf(1) } // 1 = Inicio vs Conclusión, 2 = Técnica específica
+    var bestStreak by remember { mutableIntStateOf(0) }
+    var currentPhase by remember { mutableIntStateOf(1) } // 1 = ¿Inicio o Conclusión?, 2 = ¿Qué Técnica?
     var selectedAnswer by remember { mutableStateOf<String?>(null) }
     var isAnswerCorrect by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf("") }
     var isGameFinished by remember { mutableStateOf(false) }
 
-    val currentQuestion = openingClosingQuestions.getOrNull(currentIndex)
+    val currentQuestion = customAiQuestion ?: openingClosingQuestions.getOrNull(currentIndex)
+
+    fun generateAiOpeningClosingCase() {
+        if (isGeneratingAi) return
+        isGeneratingAi = true
+        scope.launch {
+            try {
+                val allSpecs = listOf(
+                    "Inicio" to "Dato Estadístico",
+                    "Inicio" to "Anécdota Personal",
+                    "Inicio" to "Pregunta Retórica",
+                    "Conclusión" to "Llamado a la Acción",
+                    "Conclusión" to "Cita Célebre",
+                    "Conclusión" to "Resumen Tricolon"
+                )
+                val chosen = allSpecs.random()
+                val allTechNames = allSpecs.map { it.second }.distinct()
+                val distractors = allTechNames.filter { it != chosen.second }.shuffled().take(3)
+                val options = (distractors + chosen.second).shuffled()
+
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val prompt = """
+                    Escribe un ejemplo realista y persuasivo de "${chosen.first}" de discurso utilizando la técnica "${chosen.second}" (máximo 24 palabras), y en una segunda línea explica por qué funciona según la regla 10-80-10.
+                    Formato exacto:
+                    EJEMPLO: <frase sin comillas>
+                    EXPLICACION: <explicación breve>
+                """.trimIndent()
+                val resp = model.generateContent(prompt).text.orEmpty()
+                val ex = resp.lines().firstOrNull { it.startsWith("EJEMPLO:", ignoreCase = true) }?.substringAfter(":")?.trim().orEmpty()
+                val exp = resp.lines().firstOrNull { it.startsWith("EXPLICACION:", ignoreCase = true) }?.substringAfter(":")?.trim().orEmpty()
+                if (ex.isNotBlank()) {
+                    customAiQuestion = OpeningClosingQuestion(
+                        title = "✨ Caso Dinámico IA",
+                        example = ex,
+                        icon = Icons.Default.AutoAwesome,
+                        type = chosen.first,
+                        specificTechnique = chosen.second,
+                        options = options,
+                        explanation = exp.ifBlank { "Técnica ${chosen.second} aplicada con precisión según la Regla 10-80-10." }
+                    )
+                    currentPhase = 1
+                    selectedAnswer = null
+                    feedbackText = ""
+                }
+            } catch (_: Exception) {
+                // fallback
+            } finally {
+                isGeneratingAi = false
+            }
+        }
+    }
 
     fun advanceStep() {
         selectedAnswer = null
+        feedbackText = ""
         if (currentPhase == 1) {
             currentPhase = 2
         } else {
             currentPhase = 1
+            if (customAiQuestion != null) {
+                customAiQuestion = null
+                return
+            }
             if (currentIndex < openingClosingQuestions.size - 1) {
                 currentIndex++
             } else {
@@ -143,23 +210,50 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Inicios y Cierres de Impacto", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                        Text(
+                            "Inicios y Cierres de Impacto",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
                         Text(
                             "Regla 10-80-10 • Paso $currentPhase de 2",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFF0284C7)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Atrás",
+                            tint = Color(0xFF1E293B)
+                        )
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = { generateAiOpeningClosingCase() },
+                        enabled = !isGeneratingAi
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "Caso IA",
+                            tint = Color(0xFF7C3AED),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            if (isGeneratingAi) "IA..." else "+ Caso IA",
+                            color = Color(0xFF7C3AED),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    containerColor = Color(0xFFEFF6FF)
                 )
             )
         }
@@ -170,7 +264,11 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFEFF6FF),
+                            Color(0xFFDBEAFE),
+                            Color(0xFFEEF2FF)
+                        )
                     )
                 )
         ) {
@@ -183,32 +281,45 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // HUD Superior
+                    // HUD Superior Luminoso
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            color = Color(0xFF1E293B),
+                            color = Color.White,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF334155))
+                            border = BorderStroke(1.5.dp, Color(0xFFBFDBFE)),
+                            shadowElevation = 2.dp
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("🏆 Puntos: $score", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                Text("🏆 Puntos: $score", fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E293B))
                                 if (streak > 1) {
-                                    Text("🔥 x$streak", fontWeight = FontWeight.Black, color = Color(0xFFFBBF24))
+                                    Surface(
+                                        color = Color(0xFFFEF3C7),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            "🔥 Combo x$streak",
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFFB45309),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         Text(
-                            text = "Caso ${currentIndex + 1} de ${openingClosingQuestions.size}",
-                            color = Color(0xFF94A3B8),
-                            fontWeight = FontWeight.Bold,
+                            text = if (customAiQuestion != null) "✨ Caso IA" else "Caso ${currentIndex + 1} de ${openingClosingQuestions.size}",
+                            color = Color(0xFF0369A1),
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.sp
                         )
                     }
@@ -220,16 +331,17 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = Color(0xFF3B82F6),
-                        trackColor = Color(0xFF1E293B)
+                        color = Color(0xFF0284C7),
+                        trackColor = Color(0xFFBFDBFE)
                     )
 
-                    // Tarjeta del Ejemplo de Discurso
+                    // Tarjeta del Ejemplo de Discurso Blanca
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                        border = BorderStroke(1.5.dp, Color(0xFF3B82F6))
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        border = BorderStroke(2.dp, Color(0xFF38BDF8))
                     ) {
                         Column(
                             modifier = Modifier
@@ -240,27 +352,27 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                             Box(
                                 modifier = Modifier
                                     .size(68.dp)
-                                    .background(Color(0xFF3B82F6).copy(alpha = 0.18f), RoundedCornerShape(16.dp)),
+                                    .background(Color(0xFFE0F2FE), RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = currentQuestion.icon,
                                     contentDescription = null,
                                     modifier = Modifier.size(38.dp),
-                                    tint = Color(0xFF60A5FA)
+                                    tint = Color(0xFF0284C7)
                                 )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = currentQuestion.title,
-                                color = Color(0xFF93C5FD),
+                                color = Color(0xFF0284C7),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "«${currentQuestion.example}»",
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
@@ -272,7 +384,7 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                     if (currentPhase == 1) {
                         Text(
                             text = "PASO 1: ¿En qué momento del discurso usarías esta frase?",
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFF1E293B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center
@@ -294,6 +406,7 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                             if (isCorrectChoice) {
                                                 isAnswerCorrect = true
                                                 streak++
+                                                if (streak > bestStreak) bestStreak = streak
                                                 score += 10 + (streak * 2)
                                                 feedbackText = "✅ ¡Correcto! Es un ${currentQuestion.type} de alto impacto. Ahora identifica cuál técnica exacta utiliza."
                                             } else {
@@ -305,10 +418,10 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = when {
-                                            !isAnswered -> Color(0xFF2563EB)
+                                            !isAnswered -> Color(0xFF0284C7)
                                             isCorrectChoice -> Color(0xFF059669)
-                                            isSelectedChoice -> Color(0xFFDC2626)
-                                            else -> Color(0xFF1E293B)
+                                            isSelectedChoice -> Color(0xFFE11D48)
+                                            else -> Color(0xFF94A3B8)
                                         }
                                     ),
                                     shape = RoundedCornerShape(16.dp),
@@ -319,7 +432,8 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                     Text(
                                         text = if (choice == "Inicio") "🚀 Inicio" else "🏁 Conclusión",
                                         fontSize = 16.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
                                     )
                                 }
                             }
@@ -327,7 +441,7 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                     } else {
                         Text(
                             text = "PASO 2: ¿Qué técnica específica del libro AISO está aplicando?",
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFF1E293B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center
@@ -349,6 +463,7 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                             if (isCorrectOption) {
                                                 isAnswerCorrect = true
                                                 streak++
+                                                if (streak > bestStreak) bestStreak = streak
                                                 score += 15 + (streak * 3)
                                                 feedbackText = "✅ ¡Exacto! ${currentQuestion.explanation}"
                                             } else {
@@ -360,20 +475,21 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                     },
                                     shape = RoundedCornerShape(14.dp),
                                     color = when {
-                                        !isAnswered -> Color(0xFF1E293B)
-                                        isCorrectOption -> Color(0xFF064E3B)
-                                        isSelectedOption -> Color(0xFF7F1D1D)
-                                        else -> Color(0xFF0F172A)
+                                        !isAnswered -> Color.White
+                                        isCorrectOption -> Color(0xFFD1FAE5)
+                                        isSelectedOption -> Color(0xFFFFE4E6)
+                                        else -> Color(0xFFF8FAFC)
                                     },
                                     border = BorderStroke(
                                         1.5.dp,
                                         when {
-                                            !isAnswered -> Color(0xFF334155)
+                                            !isAnswered -> Color(0xFF93C5FD)
                                             isCorrectOption -> Color(0xFF10B981)
-                                            isSelectedOption -> Color(0xFFF87171)
-                                            else -> Color(0xFF1E293B)
+                                            isSelectedOption -> Color(0xFFE11D48)
+                                            else -> Color(0xFFE2E8F0)
                                         }
                                     ),
+                                    shadowElevation = if (!isAnswered) 2.dp else 0.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(54.dp)
@@ -385,12 +501,22 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(option, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text(
+                                            option,
+                                            color = when {
+                                                !isAnswered -> Color(0xFF1E293B)
+                                                isCorrectOption -> Color(0xFF065F46)
+                                                isSelectedOption -> Color(0xFF9F1239)
+                                                else -> Color(0xFF64748B)
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp
+                                        )
                                         if (isAnswered) {
                                             if (isCorrectOption) {
-                                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF34D399))
+                                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF059669))
                                             } else if (isSelectedOption) {
-                                                Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFF87171))
+                                                Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFE11D48))
                                             }
                                         }
                                     }
@@ -404,18 +530,19 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isAnswerCorrect) Color(0xFF064E3B) else Color(0xFF450A0A)
+                                containerColor = if (isAnswerCorrect) Color(0xFFECFDF5) else Color(0xFFFFF1F2)
                             ),
                             border = BorderStroke(
-                                1.dp,
-                                if (isAnswerCorrect) Color(0xFF10B981) else Color(0xFFF87171)
+                                1.5.dp,
+                                if (isAnswerCorrect) Color(0xFF10B981) else Color(0xFFE11D48)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = feedbackText,
-                                    color = Color.White,
+                                    color = if (isAnswerCorrect) Color(0xFF065F46) else Color(0xFF9F1239),
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp
                                 )
@@ -423,24 +550,25 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                 Button(
                                     onClick = { advanceStep() },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isAnswerCorrect) Color(0xFF10B981) else Color(0xFF3B82F6)
+                                        containerColor = if (isAnswerCorrect) Color(0xFF059669) else Color(0xFF0284C7)
                                     ),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
                                     Text(
                                         if (currentPhase == 1) "Ir al Paso 2: Identificar Técnica" else "Siguiente Caso",
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White)
                                 }
                             }
                         }
                     }
                 }
             } else {
-                // Pantalla Final
+                // Pantalla Final Luminosa
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -450,8 +578,9 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                        border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(2.dp, Color(0xFF10B981)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -464,33 +593,36 @@ fun OpeningClosingGameScreen(onBack: () -> Unit) {
                                 text = "¡Dominio de Aperturas y Cierres!",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Puntuación Total: $score pts",
-                                fontSize = 22.sp,
+                                text = "Puntuación Total: $score pts • Mejor Racha: 🔥 x$bestStreak",
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFFBBF24)
+                                color = Color(0xFF0284C7),
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(
                                 onClick = {
                                     currentIndex = 0
+                                    customAiQuestion = null
                                     score = 0
                                     streak = 0
+                                    bestStreak = 0
                                     currentPhase = 1
                                     selectedAnswer = null
                                     isGameFinished = false
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().height(52.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Practicar de Nuevo", fontWeight = FontWeight.ExtraBold)
+                                Text("Practicar de Nuevo", fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
                     }

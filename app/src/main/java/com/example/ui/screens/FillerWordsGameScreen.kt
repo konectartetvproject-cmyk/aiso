@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -32,13 +33,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 data class GameSentence(val id: Int, val words: List<GameWord>)
 data class GameWord(val id: Int, val text: String, val isFiller: Boolean)
 
 fun createSentence(id: Int, text: String, fillerWords: List<String>): GameSentence {
-    val rawWords = text.split(" ")
+    val rawWords = text.split(" ").filter { it.isNotBlank() }
     val gameWords = rawWords.mapIndexed { index, word ->
         val cleanWord = word.lowercase().replace(Regex("[^a-zñáéíóú]"), "")
         val isFiller = fillerWords.contains(cleanWord)
@@ -90,6 +95,7 @@ fun FillerWordsGameScreen(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
 
     DisposableEffect(context) {
@@ -104,16 +110,20 @@ fun FillerWordsGameScreen(
 
     var currentLevelIndex by remember { mutableIntStateOf(0) }
     var currentSentenceIndex by remember { mutableIntStateOf(0) }
+    var customAiSentence by remember { mutableStateOf<GameSentence?>(null) }
+    var isGeneratingAiSentence by remember { mutableStateOf(false) }
+
     var lives by remember { mutableIntStateOf(3) }
     var score by remember { mutableIntStateOf(0) }
     var streak by remember { mutableIntStateOf(0) }
+    var bestStreak by remember { mutableIntStateOf(0) }
     var eliminatedWords by remember { mutableStateOf(setOf<Int>()) }
     var errorWords by remember { mutableStateOf(setOf<Int>()) }
     var hintedWordId by remember { mutableStateOf<Int?>(null) }
     var gameState by remember { mutableStateOf("playing") }
 
     val currentLevel = fillerGameLevels.getOrNull(currentLevelIndex)
-    val currentSentence = currentLevel?.sentences?.getOrNull(currentSentenceIndex)
+    val currentSentence = customAiSentence ?: currentLevel?.sentences?.getOrNull(currentSentenceIndex)
 
     val totalFillers = currentSentence?.words?.count { it.isFiller } ?: 0
     val eliminatedFillers = currentSentence?.words?.count { it.isFiller && eliminatedWords.contains(it.id) } ?: 0
@@ -129,9 +139,42 @@ fun FillerWordsGameScreen(
             ?: ""
     }
 
+    fun generateAiParagraphChallenge() {
+        if (isGeneratingAiSentence) return
+        isGeneratingAiSentence = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val prompt = """
+                    Escribe una sola oración de un discurso ejecutivo en español (entre 14 y 22 palabras) que incluya exactamente 3 o 4 muletillas de esta lista exacta separadas por espacios: bueno, este, eh, osea, digamos, tipo, pues, básicamente.
+                    No uses comillas ni explicaciones, devuelve únicamente la oración.
+                """.trimIndent()
+                val text = model.generateContent(prompt).text?.trim().orEmpty()
+                val parsed = createSentence(999, text, fillerWordsList)
+                if (parsed.words.count { it.isFiller } >= 2) {
+                    customAiSentence = parsed
+                    eliminatedWords = emptySet()
+                    errorWords = emptySet()
+                    hintedWordId = null
+                }
+            } catch (_: Exception) {
+                // fallback
+            } finally {
+                isGeneratingAiSentence = false
+            }
+        }
+    }
+
     fun advanceToNextSentence() {
-        val level = currentLevel ?: return
         hintedWordId = null
+        if (customAiSentence != null) {
+            customAiSentence = null
+            eliminatedWords = emptySet()
+            errorWords = emptySet()
+            return
+        }
+        val level = currentLevel ?: return
         if (currentSentenceIndex < level.sentences.size - 1) {
             currentSentenceIndex++
             eliminatedWords = emptySet()
@@ -152,20 +195,47 @@ fun FillerWordsGameScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Caza Muletillas", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            currentLevel?.title ?: "",
+                            "Caza Muletillas",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            if (customAiSentence != null) "✨ Reto Editorial Generado con IA" else (currentLevel?.title ?: ""),
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFFBE185D)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Atrás",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 actions = {
+                    TextButton(
+                        onClick = { generateAiParagraphChallenge() },
+                        enabled = !isGeneratingAiSentence
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "Párrafo IA",
+                            tint = Color(0xFF7C3AED),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            if (isGeneratingAiSentence) "IA..." else "+ Párrafo IA",
+                            color = Color(0xFF7C3AED),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
+                    }
                     IconButton(
                         onClick = {
                             val missingFiller = currentSentence?.words?.firstOrNull {
@@ -175,13 +245,11 @@ fun FillerWordsGameScreen(
                         },
                         enabled = !isSentenceComplete
                     ) {
-                        Icon(Icons.Default.Lightbulb, contentDescription = "Pista", tint = Color(0xFFFBBF24))
+                        Icon(Icons.Default.Lightbulb, contentDescription = "Pista", tint = Color(0xFFD97706))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    containerColor = Color(0xFFFFF1F2)
                 )
             )
         }
@@ -192,7 +260,11 @@ fun FillerWordsGameScreen(
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFFFF1F2),
+                            Color(0xFFFFE4E6),
+                            Color(0xFFFFF7ED)
+                        )
                     )
                 )
         ) {
@@ -204,25 +276,37 @@ fun FillerWordsGameScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // HUD Superior
+                // HUD Superior Luminoso
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = Color(0xFF1E293B),
+                        color = Color.White,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF334155))
+                        border = BorderStroke(1.5.dp, Color(0xFFFBCFE8)),
+                        shadowElevation = 2.dp
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Puntos: $score", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text("🏆 Puntos: $score", fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E293B))
                             if (streak > 1) {
-                                Text("🔥 x$streak", fontWeight = FontWeight.Black, color = Color(0xFFFBBF24))
+                                Surface(
+                                    color = Color(0xFFFEF3C7),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        "🔥 Combo x$streak",
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFB45309),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -232,7 +316,7 @@ fun FillerWordsGameScreen(
                             Icon(
                                 imageVector = if (i <= lives) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Vida",
-                                tint = if (i <= lives) Color(0xFFEF4444) else Color.Gray,
+                                tint = if (i <= lives) Color(0xFFE11D48) else Color(0xFFCBD5E1),
                                 modifier = Modifier.size(26.dp).padding(horizontal = 2.dp)
                             )
                         }
@@ -242,8 +326,8 @@ fun FillerWordsGameScreen(
                 // Progreso de Oraciones y Muletillas Restantes
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFFFECDD3)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -254,18 +338,18 @@ fun FillerWordsGameScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Oración ${currentSentenceIndex + 1} de ${currentLevel?.sentences?.size ?: 0}",
-                            color = Color(0xFFCBD5E1),
+                            text = if (customAiSentence != null) "✨ Reto Especial IA" else "Oración ${currentSentenceIndex + 1} de ${currentLevel?.sentences?.size ?: 0}",
+                            color = Color(0xFF475569),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Surface(
-                            color = if (isSentenceComplete) Color(0xFF10B981).copy(alpha = 0.2f) else Color(0xFFE11D48).copy(alpha = 0.2f),
+                            color = if (isSentenceComplete) Color(0xFFD1FAE5) else Color(0xFFFFE4E6),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = if (isSentenceComplete) "¡Oración Limpia!" else "Muletillas detectadas: $eliminatedFillers / $totalFillers",
-                                color = if (isSentenceComplete) Color(0xFF34D399) else Color(0xFFFDA4AF),
+                                text = if (isSentenceComplete) "¡Oración Limpia!" else "Muletillas: $eliminatedFillers / $totalFillers",
+                                color = if (isSentenceComplete) Color(0xFF047857) else Color(0xFFBE123C),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -274,20 +358,21 @@ fun FillerWordsGameScreen(
                     }
                 }
 
-                // Tarjeta Interactiva de Palabras
+                // Tarjeta Interactiva de Palabras tipo Editorial Blanca
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     border = BorderStroke(
-                        1.5.dp,
-                        if (isSentenceComplete) Color(0xFF10B981) else Color(0xFF475569)
+                        2.dp,
+                        if (isSentenceComplete) Color(0xFF10B981) else Color(0xFFF43F5E)
                     )
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
                             text = "TOCA CADA MULETILLA PARA ELIMINARLA:",
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFBE185D),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -309,19 +394,19 @@ fun FillerWordsGameScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(
                                                 when {
-                                                    isEliminated -> Color(0xFF064E3B)
-                                                    isError -> Color(0xFF7F1D1D)
-                                                    isHinted -> Color(0xFFF59E0B).copy(alpha = 0.3f)
-                                                    else -> Color(0xFF0F172A)
+                                                    isEliminated -> Color(0xFFD1FAE5)
+                                                    isError -> Color(0xFFFFE4E6)
+                                                    isHinted -> Color(0xFFFEF3C7)
+                                                    else -> Color(0xFFF8FAFC)
                                                 }
                                             )
                                             .border(
-                                                width = if (isHinted) 2.dp else 1.dp,
+                                                width = if (isHinted) 2.dp else 1.5.dp,
                                                 color = when {
                                                     isEliminated -> Color(0xFF10B981)
-                                                    isError -> Color(0xFFF87171)
-                                                    isHinted -> Color(0xFFFBBF24)
-                                                    else -> Color(0xFF334155)
+                                                    isError -> Color(0xFFE11D48)
+                                                    isHinted -> Color(0xFFF59E0B)
+                                                    else -> Color(0xFFCBD5E1)
                                                 },
                                                 shape = RoundedCornerShape(12.dp)
                                             )
@@ -332,7 +417,8 @@ fun FillerWordsGameScreen(
                                                     eliminatedWords = eliminatedWords + word.id
                                                     hintedWordId = null
                                                     streak++
-                                                    score += 15 + (streak * 3)
+                                                    if (streak > bestStreak) bestStreak = streak
+                                                    score += 15 + (streak * 4)
                                                 } else {
                                                     errorWords = errorWords + word.id
                                                     streak = 0
@@ -347,11 +433,11 @@ fun FillerWordsGameScreen(
                                         Text(
                                             text = word.text,
                                             fontSize = 18.sp,
-                                            fontWeight = if (isEliminated) FontWeight.Normal else FontWeight.Bold,
+                                            fontWeight = if (isEliminated) FontWeight.Medium else FontWeight.Bold,
                                             color = when {
-                                                isEliminated -> Color(0xFF6EE7B7)
-                                                isError -> Color(0xFFFCA5A5)
-                                                else -> Color.White
+                                                isEliminated -> Color(0xFF047857)
+                                                isError -> Color(0xFFBE123C)
+                                                else -> Color(0xFF1E293B)
                                             },
                                             textDecoration = if (isEliminated) TextDecoration.LineThrough else TextDecoration.None
                                         )
@@ -366,8 +452,8 @@ fun FillerWordsGameScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f))
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F9FF)),
+                    border = BorderStroke(1.5.dp, Color(0xFF38BDF8))
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -377,7 +463,7 @@ fun FillerWordsGameScreen(
                         ) {
                             Text(
                                 text = "✨ VERSIÓN LIMPIA Y EJECUTIVA:",
-                                color = Color(0xFF38BDF8),
+                                color = Color(0xFF0369A1),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -390,7 +476,7 @@ fun FillerWordsGameScreen(
                                 Icon(
                                     Icons.AutoMirrored.Filled.VolumeUp,
                                     contentDescription = "Escuchar versión limpia",
-                                    tint = Color(0xFF38BDF8),
+                                    tint = Color(0xFF0284C7),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -398,7 +484,7 @@ fun FillerWordsGameScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "«$cleanSentencePreview»",
-                            color = Color(0xFFE2E8F0),
+                            color = Color(0xFF0F172A),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 22.sp
@@ -409,17 +495,17 @@ fun FillerWordsGameScreen(
                 if (isSentenceComplete) {
                     Button(
                         onClick = { advanceToNextSentence() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null)
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("¡Excelente! Siguiente Oración", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("¡Excelente! Siguiente Oración", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White)
                     }
                 }
             }
@@ -428,17 +514,18 @@ fun FillerWordsGameScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.85f))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.45f))
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(
-                            1.5.dp,
-                            if (gameState == "won") Color(0xFF10B981) else Color(0xFFEF4444)
+                            2.dp,
+                            if (gameState == "won") Color(0xFF10B981) else Color(0xFFE11D48)
                         ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -451,35 +538,38 @@ fun FillerWordsGameScreen(
                                 text = if (gameState == "won") "¡Discurso 100% Limpio!" else "¡Sigue Practicando!",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Puntuación Final: $score pts",
-                                fontSize = 20.sp,
+                                text = "Puntuación Final: $score pts • Mejor Racha: 🔥 x$bestStreak",
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFBBF24)
+                                color = Color(0xFFBE185D),
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(
                                 onClick = {
                                     currentLevelIndex = 0
                                     currentSentenceIndex = 0
+                                    customAiSentence = null
                                     lives = 3
                                     score = 0
                                     streak = 0
+                                    bestStreak = 0
                                     eliminatedWords = emptySet()
                                     errorWords = emptySet()
                                     gameState = "playing"
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth().height(52.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Jugar de Nuevo", fontWeight = FontWeight.ExtraBold)
+                                Text("Jugar de Nuevo", fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
                     }

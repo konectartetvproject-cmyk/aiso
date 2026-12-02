@@ -5,10 +5,15 @@ import android.media.MediaRecorder
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.util.AisoOfflineEngine
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.content
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.io.File
 
 class TongueTwisterDuelViewModel : ViewModel() {
@@ -39,9 +44,9 @@ class TongueTwisterDuelViewModel : ViewModel() {
         try {
             val fileName = if (player == 1) "duel_p1.mp4" else "duel_p2.mp4"
             val file = File(context.cacheDir, fileName)
-            
+
             if (player == 1) audioFileP1 = file else audioFileP2 = file
-            
+
             mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(context)
             } else {
@@ -84,7 +89,9 @@ class TongueTwisterDuelViewModel : ViewModel() {
     }
 
     fun analyzeDuel(twisterText: String) {
-        if (audioFileP1?.exists() != true || audioFileP2?.exists() != true) {
+        val file1 = audioFileP1
+        val file2 = audioFileP2
+        if (file1?.exists() != true || file2?.exists() != true) {
             _error.value = "Ambos jugadores deben grabar su audio."
             return
         }
@@ -93,19 +100,46 @@ class TongueTwisterDuelViewModel : ViewModel() {
         _error.value = null
         viewModelScope.launch {
             try {
-                kotlinx.coroutines.delay(450)
-                val len1 = audioFileP1?.length() ?: 0L
-                val len2 = audioFileP2?.length() ?: 0L
-                val feedback = com.example.util.AisoOfflineEngine.evaluateTongueTwisterDuel(twisterText, len1, len2)
-                _feedback.value = feedback
+                val len1 = file1.length()
+                val len2 = file2.length()
+                val feedbackText = runCatching {
+                    val bytes1 = file1.readBytes()
+                    val bytes2 = file2.readBytes()
+                    if (bytes1.isEmpty() || bytes2.isEmpty()) null else {
+                        val model = Firebase.ai.generativeModel(modelName = "gemini-3.8-flash")
+                        val prompt = """
+                            Eres el Juez Maestro de Dicción AISO IA ('Los secretos del orador exitoso').
+                            Escucha los dos audios adjuntos (primero Jugador 1, luego Jugador 2) compitiendo con este trabalenguas:
+                            "$twisterText"
+                            
+                            Evalúa en español con formato emocionante y profesional:
+                            1. Puntaje del Jugador 1 (Dicción, Velocidad y Precisión de 0 a 100) y análisis breve.
+                            2. Puntaje del Jugador 2 (Dicción, Velocidad y Precisión de 0 a 100) y análisis breve.
+                            3. Veredicto Oficial del Ganador del Duelo y un consejo práctico de articulación vocal para ambos.
+                        """.trimIndent()
+                        withTimeout(45_000L) {
+                            model.generateContent(
+                                content {
+                                    inlineData(bytes1, "audio/mp4")
+                                    inlineData(bytes2, "audio/mp4")
+                                    text(prompt)
+                                }
+                            ).text?.trim()?.takeIf { it.isNotBlank() }
+                        }
+                    }
+                }.getOrNull() ?: AisoOfflineEngine.evaluateTongueTwisterDuel(twisterText, len1, len2)
+
+                _feedback.value = feedbackText
             } catch (e: Exception) {
-                _error.value = "Error al evaluar duelo: ${e.message}"
+                val len1 = file1.length()
+                val len2 = file2.length()
+                _feedback.value = AisoOfflineEngine.evaluateTongueTwisterDuel(twisterText, len1, len2)
             } finally {
                 _isAnalyzing.value = false
             }
         }
     }
-    
+
     fun clearFeedback() {
         _feedback.value = null
         hasAudioP1.value = false

@@ -72,4 +72,10 @@ object Routes {
     const val LIVE_THE_BOOK = "live_the_book"
     const val AI_MASTERY = "ai_mastery"
     const val HISTORY_INTERVIEW = "history_interview"
+    const val STEP_BY_STEP_GUIDE = "step_by_step_guide"
+    const val AISO_COPILOT = "aiso_copilot"
+    const val SLIDE_CREATOR = "slide_creator"
+    const val AISO_CLARITY_GUIDE = "aiso_clarity_guide"
+    const val COACH_AISO = "coach_aiso"
+    const val AISO_SMART_LAUNCHER = "aiso_smart_launcher"
 }

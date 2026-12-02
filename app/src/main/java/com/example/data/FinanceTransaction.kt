@@ -7,7 +7,12 @@ import androidx.room.PrimaryKey
 data class FinanceTransaction(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val isIncome: Boolean,
-    val amount: Double,
+    val amount: Double, // Stored in USD base for unified calculations
     val description: String,
+    val category: String = "General",
+    val isBusiness: Boolean = false,
+    val originalCurrency: String = "USD",
+    val originalAmount: Double = amount,
+    val exchangeRateUsed: Double = 1.0,
     val timestamp: Long = System.currentTimeMillis()
 )

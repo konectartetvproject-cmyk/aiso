@@ -9,13 +9,29 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,13 +44,61 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.TipsAndUpdates
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -43,6 +107,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -55,376 +120,738 @@ import com.example.viewmodel.InductiveTopicLesson
 import com.example.viewmodel.TopicChatMessage
 import java.util.Locale
 
+// Paleta limpia sobre fondo blanco con alto contraste
+private val BgPageWhite = Color(0xFFF8FAFC)
+private val CardPureWhite = Color(0xFFFFFFFF)
+private val TextNavyDark = Color(0xFF0F172A)
+private val TextSlateBody = Color(0xFF334155)
+private val TextSlateMuted = Color(0xFF64748B)
+private val BorderSlateLight = Color(0xFFE2E8F0)
+private val AccentIndigo = Color(0xFF4F46E5)
+private val AccentIndigoSoft = Color(0xFFEEF2FF)
+private val AccentIndigoBorder = Color(0xFFC7D2FE)
+private val AccentEmerald = Color(0xFF059669)
+private val AccentEmeraldSoft = Color(0xFFECFDF5)
+private val AccentEmeraldBorder = Color(0xFFA7F3D0)
+private val AccentAmber = Color(0xFFD97706)
+private val AccentAmberSoft = Color(0xFFFFFBEB)
+private val AccentAmberBorder = Color(0xFFFDE68A)
+
+private enum class MicCaptureTarget {
+    TOPIC_INPUT,
+    AISO_CHALLENGE
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AiLearnAnythingScreen(
     onBack: () -> Unit,
     viewModel: AiLearnAnythingViewModel = viewModel()
 ) {
+    BackHandler { onBack() }
+
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+
+    val topicInput by viewModel.topicInput.collectAsState()
     val selectedDepth by viewModel.selectedDepth.collectAsState()
-    val topicQuery by viewModel.topicQuery.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val isGeneratingMoreExercises by viewModel.isGeneratingMoreExercises.collectAsState()
-    val isChatLoading by viewModel.isChatLoading.collectAsState()
-    val isEvaluatingFeynman by viewModel.isEvaluatingFeynman.collectAsState()
+    val isGeneratingExercises by viewModel.isGeneratingExercises.collectAsState()
+    val loadingStageText by viewModel.loadingStageText.collectAsState()
+    val statusBannerMessage by viewModel.statusBannerMessage.collectAsState()
     val currentLesson by viewModel.currentLesson.collectAsState()
     val selectedAnswers by viewModel.selectedAnswers.collectAsState()
     val chatMessages by viewModel.chatMessages.collectAsState()
+    val chatInput by viewModel.chatInput.collectAsState()
+    val isChatLoading by viewModel.isChatLoading.collectAsState()
     val feynmanResult by viewModel.feynmanResult.collectAsState()
+    val isEvaluatingFeynman by viewModel.isEvaluatingFeynman.collectAsState()
 
-    // Pestaña 0 ("✨ Todo") muestra inmediatamente la Lección Inductiva General + Ejercicios con Enseñanza Previa + Chat + Reto Feynman
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var inputTopicText by remember { mutableStateOf("") }
-    var chatInputText by remember { mutableStateOf("") }
+    var isSpeakingTts by remember { mutableStateOf(false) }
     var isListeningMic by remember { mutableStateOf(false) }
+    var micTarget by remember { mutableStateOf(MicCaptureTarget.TOPIC_INPUT) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var aisoWrittenInput by rememberSaveable(currentLesson.topic) { mutableStateOf("") }
 
-    // Motor TextToSpeech en español (velocidad normal 1.0x y velocidad reflexiva/pausada 0.78x)
-    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
-    var isTtsReady by remember { mutableStateOf(false) }
-
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context) { status ->
+    // TextToSpeech para escuchar tanto la lección inductiva como cada ejercicio
+    val tts = remember {
+        var instance: TextToSpeech? = null
+        instance = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                engine?.language = Locale("es", "ES")
-                isTtsReady = true
+                instance?.language = Locale("es", "ES")
+                instance?.setSpeechRate(1.02f)
             }
         }
-        tts = engine
-        onDispose {
-            engine?.stop()
-            engine?.shutdown()
+        instance
+    }
+
+    fun speakText(textToRead: String) {
+        val cleanText = textToRead
+            .replace("*", "")
+            .replace("#", "")
+            .replace("«", "")
+            .replace("»", "")
+            .trim()
+        if (cleanText.isNotBlank()) {
+            tts?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, "ai_learn_anything_tts")
+            isSpeakingTts = true
         }
     }
 
-    fun speakText(text: String, slowReflectiveMode: Boolean = false) {
-        val engine = tts ?: return
-        if (!isTtsReady) return
-        engine.stop()
-        engine.language = Locale("es", "ES")
-        engine.setPitch(1.0f)
-        engine.setSpeechRate(if (slowReflectiveMode) 0.78f else 1.0f)
-        val clean = text.replace("**", "").replace("•", "")
-        engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "learn_tts_${System.currentTimeMillis()}")
+    fun stopSpeaking() {
+        tts?.stop()
+        isSpeakingTts = false
     }
 
-    // SpeechRecognizer en español para el Reto de Voz (Método Feynman)
-    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
-    DisposableEffect(context) {
-        val recognizer = if (SpeechRecognizer.isRecognitionAvailable(context)) {
+    // SpeechRecognizer para dictar tema o explicar en el Reto AISO
+    val speechRecognizer = remember {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
             SpeechRecognizer.createSpeechRecognizer(context)
         } else null
-        speechRecognizer = recognizer
-        onDispose {
-            try {
-                recognizer?.destroy()
-            } catch (_: Exception) {}
-        }
     }
 
-    fun startFeynmanVoiceRecognition() {
-        val recognizer = speechRecognizer
-        if (recognizer == null) {
-            Toast.makeText(context, "El reconocimiento de voz no está disponible en este dispositivo.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        tts?.stop()
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-ES")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-        }
-        recognizer.setRecognitionListener(object : RecognitionListener {
+    DisposableEffect(speechRecognizer, tts) {
+        val listener = object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 isListeningMic = true
             }
+
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
+
             override fun onEndOfSpeech() {
                 isListeningMic = false
             }
+
             override fun onError(error: Int) {
                 isListeningMic = false
-                Toast.makeText(context, "No se escuchó con claridad. Intenta hablar cerca del micrófono.", Toast.LENGTH_SHORT).show()
             }
+
             override fun onResults(results: Bundle?) {
                 isListeningMic = false
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val transcript = matches?.firstOrNull().orEmpty()
-                if (transcript.isNotBlank()) {
-                    viewModel.evaluateFeynmanVoiceExplanation(transcript)
+                val spoken = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    .orEmpty()
+                    .trim()
+                if (spoken.isNotBlank()) {
+                    when (micTarget) {
+                        MicCaptureTarget.TOPIC_INPUT -> {
+                            viewModel.updateTopicInput(spoken)
+                            viewModel.generateTopicSession(
+                                customTopic = spoken,
+                                customDepth = selectedDepth
+                            )
+                        }
+                        MicCaptureTarget.AISO_CHALLENGE -> {
+                            aisoWrittenInput = spoken
+                            viewModel.evaluateFeynmanVoiceExplanation(spoken)
+                        }
+                    }
                 }
             }
+
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
+        }
+
+        speechRecognizer?.setRecognitionListener(listener)
+
+        onDispose {
+            try {
+                speechRecognizer?.destroy()
+            } catch (_: Exception) {
+            }
+            tts?.stop()
+            tts?.shutdown()
+        }
+    }
+
+    fun startMicCapture(target: MicCaptureTarget) {
+        if (speechRecognizer == null) {
+            Toast.makeText(
+                context,
+                "El reconocimiento de voz no está disponible en este dispositivo",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        stopSpeaking()
+        micTarget = target
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                if (target == MicCaptureTarget.TOPIC_INPUT) {
+                    "Di el tema que quieres aprender hoy..."
+                } else {
+                    "Explica el tema con tus propias palabras (Reto AISO)..."
+                }
+            )
+        }
         try {
+            speechRecognizer.startListening(intent)
             isListeningMic = true
-            recognizer.startListening(intent)
         } catch (_: Exception) {
             isListeningMic = false
         }
     }
 
-    val micPermissionLauncher = rememberLauncherForActivityResult(
+    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            startFeynmanVoiceRecognition()
+            startMicCapture(micTarget)
         } else {
-            Toast.makeText(context, "Se requiere permiso de micrófono para el reto de voz Feynman.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                "Concede permiso de micrófono para usar tu voz con AISO IA",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
-    fun toggleFeynmanMic() {
+    fun requestOrToggleMic(target: MicCaptureTarget) {
         if (isListeningMic) {
             try {
                 speechRecognizer?.stopListening()
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             isListeningMic = false
             return
         }
-        val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (hasPerm) {
-            startFeynmanVoiceRecognition()
+        micTarget = target
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasPermission) {
+            startMicCapture(target)
         } else {
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
+    val quickFollowUpPrompts = remember(currentLesson.topic) {
+        listOf(
+            "Dame una analogía cotidiana sobre ${currentLesson.topic}",
+            "¿Cuál es el error más común al entender ${currentLesson.topic}?",
+            "Ponme un caso práctico real de ${currentLesson.topic}",
+            "Explícamelo como si tuviera 10 años"
+        )
+    }
+
+    val tabs = listOf(
+        "✨ Todo",
+        "🧠 Ejercicios (${selectedAnswers.size}/${currentLesson.exercises.size})",
+        "🎙️ Reto AISO",
+        "💬 Tutor IA"
+    )
+
     Scaffold(
+        containerColor = BgPageWhite,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Aprende lo que sea",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
-                        )
-                        Text(
-                            text = "La mejor herramienta educativa de la historia",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF6D28D9)
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("ai_learn_anything_back_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+            Column(modifier = Modifier.background(CardPureWhite)) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "Aprende Lo Que Sea · AISO IA",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                color = TextNavyDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Paquetes de ejercicios listos al instante + Reto AISO",
+                                fontSize = 11.sp,
+                                color = AccentIndigo,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                stopSpeaking()
+                                onBack()
+                            },
+                            modifier = Modifier.testTag("ai_learn_anything_back_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Volver",
+                                tint = TextNavyDark
+                            )
+                        }
+                    },
+                    actions = {
+                        if (isSpeakingTts) {
+                            IconButton(
+                                onClick = { stopSpeaking() },
+                                modifier = Modifier.testTag("ai_learn_anything_stop_tts_button")
+                            ) {
+                                Icon(
+                                    Icons.Default.VolumeOff,
+                                    contentDescription = "Detener voz",
+                                    tint = Color(0xFFDC2626)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = {
+                                val fullAudioScript = buildString {
+                                    append("Tema: ${currentLesson.topic}. ")
+                                    append("Observación inicial: ${currentLesson.hookObservation}. ")
+                                    append("Lección inductiva: ${currentLesson.generalInductiveLesson}. ")
+                                    currentLesson.exercises.firstOrNull()?.let { firstEx ->
+                                        append("Primer ejercicio inductivo: ${firstEx.inductiveTeachingBefore} ")
+                                        append("Pregunta: ${firstEx.question}")
+                                    }
+                                }
+                                speakText(fullAudioScript)
+                            },
+                            modifier = Modifier.testTag("ai_learn_anything_speak_lesson_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = "Escuchar lección en voz alta",
+                                tint = AccentIndigo
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = CardPureWhite,
+                        titleContentColor = TextNavyDark
+                    )
                 )
-            )
+
+                // Barra de pestañas fija arriba sobre fondo blanco limpio para cambiar al instante
+                ScrollableTabRow(
+                    selectedTabIndex = selectedTab,
+                    edgePadding = 16.dp,
+                    containerColor = CardPureWhite,
+                    contentColor = AccentIndigo,
+                    divider = { HorizontalDivider(color = BorderSlateLight) }
+                ) {
+                    tabs.forEachIndexed { idx, title ->
+                        Tab(
+                            selected = selectedTab == idx,
+                            onClick = { selectedTab = idx },
+                            text = {
+                                Text(
+                                    text = title,
+                                    fontWeight = if (selectedTab == idx) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = if (selectedTab == idx) AccentIndigo else TextSlateMuted
+                                )
+                            },
+                            modifier = Modifier.testTag("ai_learn_anything_tab_$idx")
+                        )
+                    }
+                }
+            }
         }
-    ) { paddingValues ->
+    ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(bottom = 38.dp)
+                .background(BgPageWhite)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. BUSCADOR INICIAL CON SELECTOR DE PROFUNDIDAD Y PREGUNTAS SUGERIDAS
-            item {
-                LearnAnythingDiscoveryCard(
-                    depthLevels = viewModel.depthLevels,
-                    selectedDepth = selectedDepth,
-                    onSelectDepth = { viewModel.selectDepth(it) },
-                    inputText = inputTopicText,
-                    onInputChange = { inputTopicText = it },
-                    suggestedTopics = viewModel.suggestedTopics,
-                    isLoading = isLoading,
-                    onGenerateClick = {
-                        focusManager.clearFocus()
-                        val chosen = inputTopicText.ifBlank { topicQuery.ifBlank { "¿Cómo funciona la Física Cuántica?" } }
-                        viewModel.generateInductiveLessonForTopic(chosen)
-                    },
-                    onSuggestedTopicClick = { suggestion ->
-                        focusManager.clearFocus()
-                        inputTopicText = suggestion.replace(Regex("^[⚛️💰🧠🤖🏛️🧬📈🚀]+\\s*"), "")
-                        viewModel.generateInductiveLessonForTopic(suggestion)
-                    }
-                )
-            }
-
-            // INDICADOR DE CARGA
-            if (isLoading) {
+            // Si el usuario está en la pestaña "🧠 Ejercicios" (selectedTab == 1),
+            // mostramos DIRECTO ARRIBA los paquetes de ejercicios listos y las tarjetas de ejercicios
+            // sin poner la tarjeta larga de teoría encima.
+            if (selectedTab == 1) {
                 item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3E8FF)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    ReadyExercisePacksSelectorCard(
+                        currentTopic = currentLesson.topic,
+                        suggestedTopics = viewModel.suggestedTopics,
+                        isLoading = isLoading || isGeneratingExercises,
+                        loadingStageText = loadingStageText,
+                        onSelectTopicPack = { chosen ->
+                            stopSpeaking()
+                            viewModel.selectSuggestedTopic(chosen)
+                        }
+                    )
+                }
+
+                item {
+                    InductiveExercisesHeader(
+                        lesson = currentLesson,
+                        selectedAnswers = selectedAnswers,
+                        onReset = { viewModel.resetExercisesState() }
+                    )
+                }
+
+                itemsIndexed(
+                    items = currentLesson.exercises,
+                    key = { _, item -> item.id }
+                ) { index, exercise ->
+                    InductiveExerciseCard(
+                        number = index + 1,
+                        exercise = exercise,
+                        selectedOption = selectedAnswers[exercise.id],
+                        onSelectOption = { optIndex ->
+                            viewModel.selectExerciseOption(exercise.id, optIndex)
+                        },
+                        onSpeakInductiveTeaching = {
+                            speakText("Enseñanza inductiva previa: ${exercise.inductiveTeachingBefore}")
+                        },
+                        onSpeakQuestion = {
+                            speakText("${exercise.inductiveTeachingBefore}. Pregunta: ${exercise.question}")
+                        },
+                        onSpeakExplanation = {
+                            speakText(exercise.explanation)
+                        }
+                    )
+                }
+
+                item {
+                    GenerateMoreExercisesSection(
+                        topic = currentLesson.topic,
+                        isGenerating = isLoading || isGeneratingExercises,
+                        onGenerateMore = {
+                            stopSpeaking()
+                            viewModel.generateMoreInductiveExercises()
+                        },
+                        onGoToAisoChallenge = {
+                            selectedTab = 2
+                        }
+                    )
+                }
+            } else {
+                // En las pestañas "✨ Todo" (0), "🎙️ Reto AISO" (2) y "💬 Tutor IA" (3):
+                if (selectedTab == 0) {
+                    item {
+                        TopicSelectorWhiteHeroCard(
+                            topicInput = topicInput,
+                            onTopicInputChange = viewModel::updateTopicInput,
+                            selectedDepth = selectedDepth,
+                            depthLevels = viewModel.depthLevels,
+                            onSelectDepth = viewModel::selectDepthLevel,
+                            suggestedTopics = viewModel.suggestedTopics,
+                            onSelectSuggestedTopic = { chosen ->
+                                focusManager.clearFocus()
+                                stopSpeaking()
+                                viewModel.selectSuggestedTopic(chosen)
+                            },
+                            isListeningMic = isListeningMic && micTarget == MicCaptureTarget.TOPIC_INPUT,
+                            onToggleMicTopic = { requestOrToggleMic(MicCaptureTarget.TOPIC_INPUT) },
+                            isLoading = isLoading,
+                            exercisesCount = currentLesson.exercises.size,
+                            onGenerateLesson = {
+                                focusManager.clearFocus()
+                                stopSpeaking()
+                                viewModel.generateTopicSession()
+                            },
+                            onOpenReadyExercises = {
+                                selectedTab = 1
+                            },
+                            onOpenAisoChallenge = {
+                                selectedTab = 2
+                            }
+                        )
+                    }
+                }
+
+                if (isLoading || isGeneratingExercises) {
+                    item {
+                        InductiveLoadingProgressCard(
+                            topic = topicInput.ifBlank { currentLesson.topic },
+                            stageText = loadingStageText
+                        )
+                    }
+                }
+
+                if (!statusBannerMessage.isNullOrBlank()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = AccentAmberSoft,
+                            border = BorderStroke(1.dp, AccentAmberBorder),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(28.dp),
-                                color = Color(0xFF6D28D9),
-                                strokeWidth = 3.dp
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column {
-                                Text(
-                                    text = "Diseñando ruta inductiva sobre «${inputTopicText.ifBlank { topicQuery }}»...",
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF3B0764),
-                                    fontSize = 14.sp
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Lightbulb,
+                                    contentDescription = null,
+                                    tint = AccentAmber,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Creando lección inductiva, pistas de deducción antes de cada ejercicio y reto Feynman.",
-                                    color = Color(0xFF6D28D9),
-                                    fontSize = 12.sp
+                                    text = statusBannerMessage.orEmpty(),
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF92400E),
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // 2. PESTAÑAS DE NAVEGACIÓN RÁPIDA (Por defecto 0 = "✨ Todo" muestra Lección + Ejercicios + Chat + Voz)
-            item {
-                LearnAnythingTabs(
-                    selectedTab = selectedTab,
-                    onSelectTab = { selectedTab = it },
-                    exercisesCount = currentLesson.exercises.size,
-                    answeredCount = selectedAnswers.size
-                )
-            }
+                // 1. Lección General Inductiva (solo en pestaña "✨ Todo")
+                if (selectedTab == 0) {
+                    item {
+                        GeneralInductiveLessonCard(
+                            lesson = currentLesson,
+                            onSpeakLesson = {
+                                speakText("${currentLesson.hookObservation}. ${currentLesson.generalInductiveLesson}")
+                            },
+                            onOpenExercisesTab = {
+                                selectedTab = 1
+                            }
+                        )
+                    }
 
-            // 3. LECCIÓN GENERAL INDUCTIVA DEL TEMA (De la observación concreta a la regla general)
-            if (selectedTab == 0 || selectedTab == 1) {
-                item {
-                    GeneralInductiveLessonCard(
-                        lesson = currentLesson,
-                        onSpeakNormal = {
-                            speakText(
-                                "${currentLesson.tutorWelcome}. Observación inicial: ${currentLesson.hookObservation}. Enseñanza inductiva: ${currentLesson.generalInductiveLesson}. Principios clave: ${currentLesson.corePrinciples.joinToString(". ")}",
-                                slowReflectiveMode = false
-                            )
-                        },
-                        onSpeakSlow = {
-                            speakText(
-                                "Observación inicial: ${currentLesson.hookObservation}. ${currentLesson.generalInductiveLesson}",
-                                slowReflectiveMode = true
-                            )
-                        },
-                        onStopAudio = { tts?.stop() }
-                    )
+                    // Ejercicios también visibles en la vista completa "✨ Todo"
+                    item {
+                        InductiveExercisesHeader(
+                            lesson = currentLesson,
+                            selectedAnswers = selectedAnswers,
+                            onReset = { viewModel.resetExercisesState() }
+                        )
+                    }
+
+                    itemsIndexed(
+                        items = currentLesson.exercises,
+                        key = { _, item -> item.id }
+                    ) { index, exercise ->
+                        InductiveExerciseCard(
+                            number = index + 1,
+                            exercise = exercise,
+                            selectedOption = selectedAnswers[exercise.id],
+                            onSelectOption = { optIndex ->
+                                viewModel.selectExerciseOption(exercise.id, optIndex)
+                            },
+                            onSpeakInductiveTeaching = {
+                                speakText("Enseñanza inductiva previa: ${exercise.inductiveTeachingBefore}")
+                            },
+                            onSpeakQuestion = {
+                                speakText("${exercise.inductiveTeachingBefore}. Pregunta: ${exercise.question}")
+                            },
+                            onSpeakExplanation = {
+                                speakText(exercise.explanation)
+                            }
+                        )
+                    }
+
+                    item {
+                        GenerateMoreExercisesSection(
+                            topic = currentLesson.topic,
+                            isGenerating = isLoading || isGeneratingExercises,
+                            onGenerateMore = {
+                                stopSpeaking()
+                                viewModel.generateMoreInductiveExercises()
+                            },
+                            onGoToAisoChallenge = {
+                                selectedTab = 2
+                            }
+                        )
+                    }
                 }
 
-                // 4. CABECERA DE PUNTAJE DE LOS EJERCICIOS INDUCTIVOS
-                item {
-                    InductiveExercisesHeader(
-                        lesson = currentLesson,
-                        selectedAnswers = selectedAnswers,
-                        onReset = { viewModel.resetExercises() }
-                    )
-                }
-
-                // 5. TARJETAS DE EJERCICIO INTERACTIVO CON ENSEÑANZA INDUCTIVA PREVIA ANTES DE CADA PREGUNTA
-                itemsIndexed(currentLesson.exercises, key = { _, ex -> ex.id }) { index, exercise ->
-                    InductiveExerciseCard(
-                        number = index + 1,
-                        exercise = exercise,
-                        selectedOption = selectedAnswers[exercise.id],
-                        onSelectOption = { optIdx ->
-                            viewModel.selectAnswer(exercise.id, optIdx)
-                        },
-                        onSpeakInductiveTeaching = {
-                            speakText(exercise.inductiveTeachingBefore, slowReflectiveMode = false)
-                        },
-                        onSpeakQuestion = {
-                            speakText("${exercise.question}. Opciones: ${exercise.options.joinToString(". ")}", slowReflectiveMode = false)
-                        },
-                        onSpeakExplanation = {
-                            speakText(exercise.explanation, slowReflectiveMode = false)
+                // 2. Reto AISO (Voz y Texto con Método AISO) en Todo (0) y en Reto AISO (2)
+                if (selectedTab == 0 || selectedTab == 2) {
+                    if (selectedTab == 2) {
+                        item {
+                            ReadyExercisePacksSelectorCard(
+                                currentTopic = currentLesson.topic,
+                                suggestedTopics = viewModel.suggestedTopics,
+                                isLoading = isLoading,
+                                loadingStageText = loadingStageText,
+                                onSelectTopicPack = { chosen ->
+                                    stopSpeaking()
+                                    viewModel.selectSuggestedTopic(chosen)
+                                }
+                            )
                         }
-                    )
+                    }
+
+                    item {
+                        AisoChallengeLabCard(
+                            topic = currentLesson.topic,
+                            challenge = currentLesson.feynmanChallenge,
+                            writtenText = aisoWrittenInput,
+                            onWrittenTextChange = { aisoWrittenInput = it },
+                            isListeningMic = isListeningMic && micTarget == MicCaptureTarget.AISO_CHALLENGE,
+                            isEvaluating = isEvaluatingFeynman,
+                            result = feynmanResult,
+                            onToggleMic = { requestOrToggleMic(MicCaptureTarget.AISO_CHALLENGE) },
+                            onEvaluateWritten = {
+                                focusManager.clearFocus()
+                                if (aisoWrittenInput.isNotBlank()) {
+                                    viewModel.evaluateFeynmanVoiceExplanation(aisoWrittenInput)
+                                }
+                            },
+                            onSpeakPrompt = { speakText(currentLesson.feynmanChallenge.promptQuestion) },
+                            onSpeakModelAnswer = { speakText(currentLesson.feynmanChallenge.modelSimpleAnswer) },
+                            onSpeakFeedback = { fb -> speakText(fb) }
+                        )
+                    }
                 }
 
-                item {
-                    Button(
-                        onClick = { viewModel.generateMoreInductiveExercises() },
-                        enabled = !isGeneratingMoreExercises && !isLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D28D9)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("generate_more_inductive_exercises_button")
+                // 3. Chat Socrático con el Tutor IA en Todo (0) y en Tutor IA (3)
+                if (selectedTab == 0 || selectedTab == 3) {
+                    item {
+                        InteractiveTopicChatSection(
+                            topic = currentLesson.topic,
+                            quickPrompts = quickFollowUpPrompts,
+                            messages = chatMessages,
+                            inputText = chatInput,
+                            onInputChange = viewModel::updateChatInput,
+                            isChatLoading = isChatLoading,
+                            onSendPrompt = { promptText ->
+                                focusManager.clearFocus()
+                                viewModel.sendTopicQuestion(promptText)
+                            },
+                            onSpeakMessage = { msg -> speakText(msg) }
+                        )
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(28.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Selector rápido de paquetes de ejercicios listos al instante (0 ms) que aparece
+ * arriba del todo en la pestaña "🧠 Ejercicios" y en "🎙️ Reto AISO".
+ */
+@Composable
+private fun ReadyExercisePacksSelectorCard(
+    currentTopic: String,
+    suggestedTopics: List<String>,
+    isLoading: Boolean,
+    loadingStageText: String,
+    onSelectTopicPack: (String) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, BorderSlateLight),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = AccentIndigoSoft,
+                        modifier = Modifier.size(32.dp)
                     ) {
-                        if (isGeneratingMoreExercises) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = AccentIndigo,
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Elaborando nuevos casos inductivos...", fontWeight = FontWeight.Bold)
-                        } else {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Generar Nuevos Ejercicios Inductivos del Tema", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "PAQUETES DE EJERCICIOS LISTOS AL INSTANTE",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AccentIndigo
+                        )
+                        Text(
+                            text = "Tema activo: $currentTopic",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextNavyDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Toca cualquier paquete para abrir sus 4 ejercicios interactivos sin esperar carga:",
+                fontSize = 11.sp,
+                color = TextSlateMuted,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(suggestedTopics) { topic ->
+                    val isSelected = currentTopic.equals(topic, ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) AccentIndigo else BgPageWhite,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) AccentIndigo else BorderSlateLight
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelectTopicPack(topic) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Quiz,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else AccentIndigo,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = topic,
+                                color = if (isSelected) Color.White else TextNavyDark,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                            )
                         }
                     }
                 }
             }
 
-            // 6. CHAT INTERACTIVO CON LA IA PARA PROFUNDIZAR O RESOLVER DUDAS DEL TEMA
-            if (selectedTab == 0 || selectedTab == 2) {
-                item {
-                    InteractiveTopicChatSection(
-                        topic = currentLesson.topic,
-                        quickPrompts = viewModel.quickFollowUpPrompts,
-                        messages = chatMessages,
-                        inputText = chatInputText,
-                        onInputChange = { chatInputText = it },
-                        isChatLoading = isChatLoading,
-                        onSendPrompt = { promptText ->
-                            focusManager.clearFocus()
-                            viewModel.sendTopicChatMessage(promptText)
-                            chatInputText = ""
-                        },
-                        onSpeakMessage = { msgText -> speakText(msgText, slowReflectiveMode = false) }
+            if (isLoading && loadingStageText.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = AccentIndigo
                     )
-                }
-            }
-
-            // 7. RETO DE VOZ — MÉTODO FEYNMAN EVALUADO POR IA
-            if (selectedTab == 0 || selectedTab == 3) {
-                item {
-                    FeynmanVoiceLabCard(
-                        topic = currentLesson.topic,
-                        challenge = currentLesson.feynmanChallenge,
-                        isListeningMic = isListeningMic,
-                        isEvaluating = isEvaluatingFeynman,
-                        result = feynmanResult,
-                        onToggleMic = { toggleFeynmanMic() },
-                        onSpeakPrompt = {
-                            speakText(
-                                "${currentLesson.feynmanChallenge.promptQuestion}. Pista: ${currentLesson.feynmanChallenge.guidingHint}",
-                                slowReflectiveMode = false
-                            )
-                        },
-                        onSpeakModelAnswer = {
-                            speakText(currentLesson.feynmanChallenge.modelSimpleAnswer, slowReflectiveMode = false)
-                        },
-                        onSpeakFeedback = { fb -> speakText(fb, slowReflectiveMode = false) }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = loadingStageText,
+                        fontSize = 11.sp,
+                        color = AccentIndigo,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -432,187 +859,293 @@ fun AiLearnAnythingScreen(
     }
 }
 
+/**
+ * Tarjeta principal con diseño blanco limpio de alto contraste para elegir o escribir
+ * cualquier tema y saltar directo a los Ejercicios o al Reto AISO.
+ */
 @Composable
-private fun LearnAnythingDiscoveryCard(
-    depthLevels: List<String>,
+private fun TopicSelectorWhiteHeroCard(
+    topicInput: String,
+    onTopicInputChange: (String) -> Unit,
     selectedDepth: String,
+    depthLevels: List<String>,
     onSelectDepth: (String) -> Unit,
-    inputText: String,
-    onInputChange: (String) -> Unit,
     suggestedTopics: List<String>,
+    onSelectSuggestedTopic: (String) -> Unit,
+    isListeningMic: Boolean,
+    onToggleMicTopic: () -> Unit,
     isLoading: Boolean,
-    onGenerateClick: () -> Unit,
-    onSuggestedTopicClick: (String) -> Unit
+    exercisesCount: Int,
+    onGenerateLesson: () -> Unit,
+    onOpenReadyExercises: () -> Unit,
+    onOpenAisoChallenge: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, BorderSlateLight),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF2E1065), Color(0xFF4C1D95), Color(0xFF1E3A8A))
-                    )
-                )
-                .padding(18.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFC4B5FD).copy(alpha = 0.22f),
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Psychology,
-                            contentDescription = null,
-                            tint = Color(0xFFDDD6FE),
-                            modifier = Modifier.size(24.dp)
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = AccentIndigoSoft,
+                        border = BorderStroke(1.dp, AccentIndigoBorder),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Psychology,
+                                contentDescription = null,
+                                tint = AccentIndigo,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = "APRENDIZAJE INDUCTIVO + MÉTODO AISO",
+                            color = AccentIndigo,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "¿Qué tema quieres dominar hoy?",
+                            color = TextNavyDark,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Botones de acceso rápido a Ejercicios Listos y Reto AISO
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = onOpenReadyExercises,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = AccentEmeraldSoft,
+                        contentColor = AccentEmerald
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Quiz, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "LA MEJOR HERRAMIENTA EDUCATIVA DE LA HISTORIA",
-                        color = Color(0xFFFDE047),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        text = "Ver $exercisesCount Ejercicios Listos",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                FilledTonalButton(
+                    onClick = onOpenAisoChallenge,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = AccentIndigoSoft,
+                        contentColor = AccentIndigo
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "¿Qué te gustaría aprender hoy?",
-                        color = Color.White,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        text = "Ir al Reto AISO",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Selector de Nivel de Profundidad (Básico, Intermedio, Experto)
+            // Buscador / entrada de cualquier tema con micrófono integrado
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = topicInput,
+                    onValueChange = onTopicInputChange,
+                    placeholder = {
+                        Text(
+                            "Escribe cualquier tema (ej. Física Cuántica, Oratoria, Finanzas...)",
+                            color = TextSlateMuted,
+                            fontSize = 13.sp
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onGenerateLesson() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextNavyDark,
+                        unfocusedTextColor = TextNavyDark,
+                        focusedContainerColor = BgPageWhite,
+                        unfocusedContainerColor = BgPageWhite,
+                        focusedBorderColor = AccentIndigo,
+                        unfocusedBorderColor = BorderSlateLight,
+                        cursorColor = AccentIndigo
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ai_learn_anything_topic_input")
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                FilledIconButton(
+                    onClick = onToggleMicTopic,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isListeningMic) Color(0xFFDC2626) else AccentIndigoSoft,
+                        contentColor = if (isListeningMic) Color.White else AccentIndigo
+                    ),
+                    modifier = Modifier
+                        .size(50.dp)
+                        .testTag("ai_learn_anything_mic_topic_button")
+                ) {
+                    Icon(
+                        if (isListeningMic) Icons.Default.Stop else Icons.Default.Mic,
+                        contentDescription = "Dictar tema por voz"
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Selector de nivel de profundidad
+            Text(
+                text = "Nivel de profundidad:",
+                color = TextSlateBody,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                depthLevels.forEach { depth ->
-                    val isSelected = depth == selectedDepth
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (isSelected) Color(0xFF8B5CF6) else Color.White.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, if (isSelected) Color(0xFFDDD6FE) else Color.White.copy(alpha = 0.25f)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 38.dp)
-                            .clip(RoundedCornerShape(50))
-                            .clickable { onSelectDepth(depth) }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                depthLevels.forEach { level ->
+                    val isSelected = selectedDepth == level
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectDepth(level) },
+                        label = {
                             Text(
-                                text = "Nivel $depth",
-                                color = Color.White,
+                                text = level,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                fontSize = 12.sp
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        }
-                    }
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentIndigo,
+                            selectedLabelColor = Color.White,
+                            containerColor = BgPageWhite,
+                            labelColor = TextSlateBody
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = BorderSlateLight,
+                            selectedBorderColor = AccentIndigo
+                        )
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedTextField(
-                value = inputText,
-                onValueChange = onInputChange,
-                placeholder = {
-                    Text(
-                        "Escribe cualquier tema (ej: física cuántica, ajedrez, nutrición, historia)...",
-                        color = Color.White.copy(alpha = 0.65f),
-                        fontSize = 13.sp
-                    )
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onGenerateClick() }),
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedContainerColor = Color.White.copy(alpha = 0.12f),
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
-                    focusedBorderColor = Color(0xFFC4B5FD),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.3f),
-                    cursorColor = Color(0xFFC4B5FD)
-                ),
-                trailingIcon = {
-                    if (inputText.isNotEmpty()) {
-                        IconButton(onClick = { onInputChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Limpiar", tint = Color.White)
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ai_learn_anything_topic_input")
-            )
-
             Spacer(modifier = Modifier.height(10.dp))
 
-            Button(
-                onClick = onGenerateClick,
-                enabled = !isLoading,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF8B5CF6),
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("ai_learn_anything_generate_button")
-            ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Crear Enseñanza Inductiva y Ejercicios",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
+            // Paquetes de temas sugeridos (carga instantánea 0 ms)
             Text(
-                text = "Preguntas sugeridas listas para explorar:",
-                color = Color.White.copy(alpha = 0.85f),
+                text = "Paquetes instantáneos con ejercicios listos (0 ms):",
+                color = TextSlateBody,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
-
             Spacer(modifier = Modifier.height(6.dp))
 
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(suggestedTopics) { chip ->
+                items(suggestedTopics) { suggestion ->
+                    val isCurrent = topicInput.equals(suggestion, ignoreCase = true)
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                        color = if (isCurrent) AccentIndigoSoft else BgPageWhite,
+                        border = BorderStroke(1.dp, if (isCurrent) AccentIndigo else BorderSlateLight),
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .clickable(enabled = !isLoading) { onSuggestedTopicClick(chip) }
+                            .clickable { onSelectSuggestedTopic(suggestion) }
                     ) {
                         Text(
-                            text = chip,
-                            color = Color.White,
+                            text = suggestion,
+                            color = if (isCurrent) AccentIndigo else TextNavyDark,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Button(
+                onClick = onGenerateLesson,
+                enabled = !isLoading && topicInput.isNotBlank(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentIndigo,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("ai_learn_anything_generate_button")
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Personalizando tema con AISO IA...",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp
+                    )
+                } else {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Generar Lección + Ejercicios con AISO IA",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp
+                    )
                 }
             }
         }
@@ -620,44 +1153,46 @@ private fun LearnAnythingDiscoveryCard(
 }
 
 @Composable
-private fun LearnAnythingTabs(
-    selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
-    exercisesCount: Int,
-    answeredCount: Int
+private fun InductiveLoadingProgressCard(
+    topic: String,
+    stageText: String
 ) {
-    val tabs = listOf(
-        "✨ Todo",
-        "🧠 Ejercicios ($answeredCount/$exercisesCount)",
-        "💬 Chat del Tema",
-        "🎙️ Reto Feynman"
-    )
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
+        border = BorderStroke(1.dp, AccentIndigoBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        itemsIndexed(tabs) { index, title ->
-            val isSelected = selectedTab == index
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (isSelected) Color(0xFF4C1D95) else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectTab(index) }
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        text = title,
-                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        fontSize = 12.sp
-                    )
-                }
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.5.dp,
+                    color = AccentIndigo
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stageText.ifBlank { "AISO IA está preparando «$topic»..." },
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp,
+                    color = TextNavyDark
+                )
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = AccentIndigo,
+                trackColor = AccentIndigoSoft
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Mientras tanto ya puedes resolver los ejercicios interactivos listos abajo.",
+                fontSize = 11.sp,
+                color = TextSlateMuted
+            )
         }
     }
 }
@@ -665,14 +1200,14 @@ private fun LearnAnythingTabs(
 @Composable
 private fun GeneralInductiveLessonCard(
     lesson: InductiveTopicLesson,
-    onSpeakNormal: () -> Unit,
-    onSpeakSlow: () -> Unit,
-    onStopAudio: () -> Unit
+    onSpeakLesson: () -> Unit,
+    onOpenExercisesTab: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F3FF)),
-        border = BorderStroke(1.5.dp, Color(0xFFC4B5FD)),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, BorderSlateLight),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -682,67 +1217,42 @@ private fun GeneralInductiveLessonCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        Icons.Default.Lightbulb,
-                        contentDescription = null,
-                        tint = Color(0xFF6D28D9),
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AccentIndigoSoft,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.School,
+                                contentDescription = null,
+                                tint = AccentIndigo,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "LECCIÓN GENERAL INDUCTIVA",
+                            text = "LECCIÓN INDUCTIVA · ${lesson.depthLevel.uppercase()}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF6D28D9)
+                            color = AccentIndigo
                         )
                         Text(
-                            text = "${lesson.topic} · Nivel ${lesson.depthLevel}",
+                            text = lesson.topic,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF2E1065),
-                            fontSize = 15.sp
+                            fontSize = 16.sp,
+                            color = TextNavyDark
                         )
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Controles de audio para escuchar la lección inductiva
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    onClick = onSpeakNormal,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color(0xFFEDE9FE),
-                        contentColor = Color(0xFF4C1D95)
-                    ),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("🔊 Escuchar Lección", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-
-                FilledTonalButton(
-                    onClick = onSpeakSlow,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color(0xFFFEF3C7),
-                        contentColor = Color(0xFF92400E)
-                    ),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text("🐢 Voz Pausada", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-
-                IconButton(
-                    onClick = onStopAudio,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(Icons.Default.Stop, contentDescription = "Detener audio", tint = Color(0xFF6D28D9))
+                IconButton(onClick = onSpeakLesson) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = "Escuchar lección inductiva",
+                        tint = AccentIndigo
+                    )
                 }
             }
 
@@ -751,13 +1261,13 @@ private fun GeneralInductiveLessonCard(
             // Paso 1: Observación Concreta
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFFFFFBEB),
-                border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                color = AccentAmberSoft,
+                border = BorderStroke(1.dp, AccentAmberBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "🔍 1. OBSERVACIÓN EN LA REALIDAD (DE LO PARTICULAR...)",
+                        text = "🔍 1. OBSERVACIÓN EN LA REALIDAD (CASO CONCRETO)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF92400E)
@@ -766,26 +1276,26 @@ private fun GeneralInductiveLessonCard(
                     Text(
                         text = lesson.hookObservation,
                         fontSize = 13.sp,
-                        color = Color(0xFF78350F),
-                        lineHeight = 18.sp
+                        color = TextNavyDark,
+                        lineHeight = 19.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Paso 2: Descubrimiento de la Regla General
             Text(
-                text = "🧠 2. DESCUBRIMIENTO DEL PRINCIPIO (...A LA LEY GENERAL)",
+                text = "🧠 2. DESCUBRIMIENTO DEL PRINCIPIO GENERAL",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF4C1D95)
+                color = AccentIndigo
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = lesson.generalInductiveLesson,
                 fontSize = 13.sp,
-                color = Color(0xFF1F2937),
+                color = TextSlateBody,
                 lineHeight = 19.sp
             )
 
@@ -793,16 +1303,16 @@ private fun GeneralInductiveLessonCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFDDD6FE)),
+                    color = BgPageWhite,
+                    border = BorderStroke(1.dp, BorderSlateLight),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "📌 CONCLUSIONES CLAVE QUE USARÁS EN LOS EJERCICIOS:",
+                            text = "📌 PRINCIPIOS CLAVE QUE APLICARÁS EN LOS EJERCICIOS:",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF5B21B6)
+                            color = AccentIndigo
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         lesson.corePrinciples.forEachIndexed { idx, principle ->
@@ -814,18 +1324,36 @@ private fun GeneralInductiveLessonCard(
                                     text = "${idx + 1}. ",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 12.sp,
-                                    color = Color(0xFF6D28D9)
+                                    color = AccentIndigo
                                 )
                                 Text(
                                     text = principle,
                                     fontSize = 12.sp,
-                                    color = Color(0xFF1F2937),
+                                    color = TextNavyDark,
                                     lineHeight = 17.sp
                                 )
                             }
                         }
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onOpenExercisesTab,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AccentIndigo),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Quiz, contentDescription = null, tint = AccentIndigo, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Abrir Modo Solo Ejercicios (${lesson.exercises.size} listos)",
+                    color = AccentIndigo,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp
+                )
             }
         }
     }
@@ -837,46 +1365,70 @@ private fun InductiveExercisesHeader(
     selectedAnswers: Map<String, Int>,
     onReset: () -> Unit
 ) {
-    val total = lesson.exercises.size
+    val total = lesson.exercises.size.coerceAtLeast(1)
     val answered = selectedAnswers.size
     val correct = lesson.exercises.count { ex -> selectedAnswers[ex.id] == ex.correctIndex }
+    val progress = (answered.toFloat() / total.toFloat()).coerceIn(0f, 1f)
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFECFDF5),
-        border = BorderStroke(1.dp, Color(0xFF6EE7B7)),
+        shape = RoundedCornerShape(18.dp),
+        color = CardPureWhite,
+        border = BorderStroke(1.5.dp, AccentEmeraldBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Ejercicios con Guía Inductiva Previa",
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF065F46),
-                    fontSize = 14.sp
-                )
-                Text(
-                    text = "Lee primero la pista inductiva para deducir la respuesta · Aciertos: $correct/$total",
-                    color = Color(0xFF047857),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
-                )
-            }
-            if (answered > 0) {
-                OutlinedButton(
-                    onClick = onReset,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Reiniciar", fontSize = 12.sp)
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "EJERCICIOS INTERACTIVOS · ${lesson.topic.uppercase()}",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AccentEmerald,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Explicación paso a paso al elegir cada respuesta · Aciertos: $correct/${lesson.exercises.size}",
+                        color = TextNavyDark,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp
+                    )
+                }
+                if (answered > 0) {
+                    OutlinedButton(
+                        onClick = onReset,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, AccentEmerald),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = AccentEmerald,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reiniciar", fontSize = 12.sp, color = AccentEmerald, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = AccentEmerald,
+                trackColor = AccentEmeraldSoft
+            )
         }
     }
 }
@@ -896,12 +1448,12 @@ private fun InductiveExerciseCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         border = BorderStroke(
             width = if (isAnswered) 1.5.dp else 1.dp,
             color = when {
-                !isAnswered -> MaterialTheme.colorScheme.outlineVariant
+                !isAnswered -> BorderSlateLight
                 isUserCorrect -> Color(0xFF10B981)
                 else -> Color(0xFFEF4444)
             }
@@ -916,12 +1468,13 @@ private fun InductiveExerciseCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFEDE9FE)
+                    color = AccentIndigoSoft,
+                    border = BorderStroke(1.dp, AccentIndigoBorder)
                 ) {
                     Text(
-                        text = "Reto Inductivo #$number · ${exercise.conceptTitle}",
+                        text = "Ejercicio #$number · ${exercise.conceptTitle}",
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF5B21B6),
+                        color = AccentIndigo,
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -934,7 +1487,7 @@ private fun InductiveExerciseCard(
                     Icon(
                         Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = "Escuchar pregunta",
-                        tint = Color(0xFF5B21B6)
+                        tint = AccentIndigo
                     )
                 }
             }
@@ -944,8 +1497,8 @@ private fun InductiveExerciseCard(
             // CÁPSULA DE ENSEÑANZA INDUCTIVA PREVIA AL EJERCICIO
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFFFFFBEB),
-                border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
+                color = AccentAmberSoft,
+                border = BorderStroke(1.dp, AccentAmberBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(13.dp)) {
@@ -958,14 +1511,14 @@ private fun InductiveExerciseCard(
                             Icon(
                                 Icons.Default.TipsAndUpdates,
                                 contentDescription = null,
-                                tint = Color(0xFFD97706),
+                                tint = AccentAmber,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "PASO 1: ENSEÑANZA INDUCTIVA (OBSERVA Y DEDUCE)",
+                                text = "PISTA INDUCTIVA PREVIA (OBSERVA Y DEDUCE)",
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 color = Color(0xFF92400E)
                             )
                         }
@@ -979,7 +1532,11 @@ private fun InductiveExerciseCard(
                             ),
                             modifier = Modifier.height(28.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp)
+                            )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Oír pista", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
@@ -988,7 +1545,7 @@ private fun InductiveExerciseCard(
                     Text(
                         text = exercise.inductiveTeachingBefore,
                         fontSize = 13.sp,
-                        color = Color(0xFF78350F),
+                        color = TextNavyDark,
                         lineHeight = 18.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -997,42 +1554,44 @@ private fun InductiveExerciseCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // PASO 2: LA PREGUNTA INTERACTIVA
+            // LA PREGUNTA INTERACTIVA
             Text(
-                text = "PASO 2: APLICA TU DEDUCCIÓN Y RESPONDE",
+                text = "ELIGE TU RESPUESTA PARA VER LA EXPLICACIÓN PASO A PASO:",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF4F46E5)
+                color = AccentIndigo
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = exercise.question,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = TextNavyDark,
                 lineHeight = 20.sp
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Opciones de respuesta
+            // Opciones de respuesta (permite tocar o cambiar para explorar pero marca inmediatamente la explicación)
             exercise.options.forEachIndexed { optIdx, optionText ->
                 val isThisSelected = selectedOption == optIdx
                 val isThisCorrect = optIdx == exercise.correctIndex
 
                 val bgColor = when {
-                    !isAnswered -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    !isAnswered -> BgPageWhite
                     isThisCorrect -> Color(0xFFD1FAE5)
                     isThisSelected && !isThisCorrect -> Color(0xFFFEE2E2)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    else -> BgPageWhite
                 }
 
                 val borderColor = when {
-                    !isAnswered -> Color.Transparent
+                    !isAnswered -> BorderSlateLight
                     isThisCorrect -> Color(0xFF10B981)
                     isThisSelected -> Color(0xFFEF4444)
-                    else -> Color.Transparent
+                    else -> BorderSlateLight
                 }
+
+                val optionLetter = ('A' + optIdx)
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -1043,44 +1602,79 @@ private fun InductiveExerciseCard(
                         .padding(vertical = 4.dp)
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = !isAnswered) { onSelectOption(optIdx) }
+                        .clickable { onSelectOption(optIdx) }
+                        .testTag("ai_learn_anything_ex_${number}_opt_$optIdx")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = optionText,
-                            fontWeight = if (isThisCorrect && isAnswered) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = Color(0xFF1F2937),
-                            lineHeight = 18.sp,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
-                        )
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = when {
+                                    isAnswered && isThisCorrect -> AccentEmerald
+                                    isAnswered && isThisSelected -> Color(0xFFDC2626)
+                                    else -> AccentIndigoSoft
+                                },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = optionLetter.toString(),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isAnswered && (isThisCorrect || isThisSelected)) Color.White else AccentIndigo
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = optionText,
+                                fontWeight = if (isThisCorrect && isAnswered) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = TextNavyDark,
+                                lineHeight = 18.sp
+                            )
+                        }
                         if (isAnswered) {
                             Spacer(modifier = Modifier.width(8.dp))
                             if (isThisCorrect) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = "Correcto", tint = Color(0xFF059669))
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = "Correcto",
+                                    tint = AccentEmerald
+                                )
                             } else if (isThisSelected) {
-                                Icon(Icons.Default.Cancel, contentDescription = "Incorrecto", tint = Color(0xFFDC2626))
+                                Icon(
+                                    Icons.Default.Cancel,
+                                    contentDescription = "Incorrecto",
+                                    tint = Color(0xFFDC2626)
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // RETROALIMENTACIÓN DE LA RESPUESTA CON AUDIO
+            // EXPLICACIÓN PASO A PASO INMEDIATA AL ELEGIR RESPUESTA
             AnimatedVisibility(visible = isAnswered) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isUserCorrect) Color(0xFFECFDF5) else Color(0xFFFFFBEB),
-                    border = BorderStroke(1.dp, if (isUserCorrect) Color(0xFF6EE7B7) else Color(0xFFFDE68A)),
+                    color = if (isUserCorrect) AccentEmeraldSoft else AccentAmberSoft,
+                    border = BorderStroke(
+                        1.5.dp,
+                        if (isUserCorrect) Color(0xFF10B981) else Color(0xFFF59E0B)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp)
+                        .padding(top = 12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1088,9 +1682,9 @@ private fun InductiveExerciseCard(
                         ) {
                             Text(
                                 text = if (isUserCorrect) {
-                                    "✅ ¡Deducción Inductiva Correcta!"
+                                    "✅ ¡Deducción Correcta! Explicación paso a paso:"
                                 } else {
-                                    "💡 Respuesta Correcta: ${exercise.options[exercise.correctIndex]}"
+                                    "💡 Respuesta Correcta (${('A' + exercise.correctIndex)}): Explicación paso a paso"
                                 },
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.sp,
@@ -1103,22 +1697,460 @@ private fun InductiveExerciseCard(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = "Escuchar explicación",
+                                    contentDescription = "Escuchar explicación paso a paso",
                                     tint = if (isUserCorrect) Color(0xFF065F46) else Color(0xFF92400E),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = exercise.explanation,
-                            fontSize = 12.sp,
-                            color = Color(0xFF1F2937),
-                            lineHeight = 17.sp
+                            fontSize = 13.sp,
+                            color = TextNavyDark,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GenerateMoreExercisesSection(
+    topic: String,
+    isGenerating: Boolean,
+    onGenerateMore: () -> Unit,
+    onGoToAisoChallenge: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            onClick = onGenerateMore,
+            enabled = !isGenerating,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AccentIndigo,
+                contentColor = Color.White
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("ai_learn_anything_more_exercises_button")
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (isGenerating) {
+                    "Generando nuevos ejercicios..."
+                } else {
+                    "Generar +4 Nuevos Ejercicios de «$topic»"
+                },
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        OutlinedButton(
+            onClick = onGoToAisoChallenge,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.5.dp, AccentEmerald),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = AccentEmerald)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Practicar ahora en el Reto AISO (Voz o Texto)",
+                color = AccentEmerald,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+/**
+ * Tarjeta del Reto AISO (antes llamado Reto Feynman).
+ * Permite evaluar la explicación del usuario tanto por VOZ con micrófono como ESCRIBIENDO TEXTO,
+ * midiendo Claridad, Ejemplo/Historia y Estructura con el Método AISO.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AisoChallengeLabCard(
+    topic: String,
+    challenge: FeynmanVoiceChallenge,
+    writtenText: String,
+    onWrittenTextChange: (String) -> Unit,
+    isListeningMic: Boolean,
+    isEvaluating: Boolean,
+    result: FeynmanEvaluationResult?,
+    onToggleMic: () -> Unit,
+    onEvaluateWritten: () -> Unit,
+    onSpeakPrompt: () -> Unit,
+    onSpeakModelAnswer: () -> Unit,
+    onSpeakFeedback: (String) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.5.dp, AccentEmeraldBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = AccentEmeraldSoft,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.RecordVoiceOver,
+                                contentDescription = null,
+                                tint = AccentEmerald,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "RETO AISO · CLARIDAD, EJEMPLO Y ESTRUCTURA",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AccentEmerald
+                        )
+                        Text(
+                            text = "Demuestra tu dominio con el Método AISO",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp,
+                            color = TextNavyDark
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onSpeakPrompt,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = "Escuchar Reto AISO",
+                        tint = AccentEmerald
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Los 3 pilares del Método AISO que se evalúan
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AisoPillarBadge(
+                    number = "1",
+                    title = "Concepto Claro",
+                    modifier = Modifier.weight(1f)
+                )
+                AisoPillarBadge(
+                    number = "2",
+                    title = "Ejemplo / Historia",
+                    modifier = Modifier.weight(1f)
+                )
+                AisoPillarBadge(
+                    number = "3",
+                    title = "Aplicación Real",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = challenge.promptQuestion,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                color = TextNavyDark,
+                textAlign = TextAlign.Center,
+                lineHeight = 21.sp
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AccentAmberSoft,
+                border = BorderStroke(1.dp, AccentAmberBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "💡 Guía del Método AISO: ${challenge.guidingHint}",
+                    fontSize = 12.sp,
+                    color = Color(0xFF92400E),
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Conceptos clave a conectar en tu Reto AISO:",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextSlateMuted
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                challenge.keyConcepts.forEach { concept ->
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = AccentEmeraldSoft,
+                        border = BorderStroke(1.dp, AccentEmeraldBorder)
+                    ) {
+                        Text(
+                            text = "🔑 $concept",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF065F46),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // OPCIÓN 1: Evaluar por VOZ con Micrófono
+            Button(
+                onClick = onToggleMic,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isListeningMic) Color(0xFFDC2626) else AccentEmerald,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("ai_learn_anything_feynman_mic_button")
+            ) {
+                Icon(
+                    if (isListeningMic) Icons.Default.Stop else Icons.Default.Mic,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isListeningMic) {
+                        "Escuchando tu Reto AISO... (Toca para terminar)"
+                    } else {
+                        "🎙️ Realizar Reto AISO con mi Voz"
+                    },
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // OPCIÓN 2: Evaluar ESCRIBIENDO TEXTO
+            OutlinedTextField(
+                value = writtenText,
+                onValueChange = onWrittenTextChange,
+                placeholder = {
+                    Text(
+                        "O escribe aquí tu explicación de «$topic» con un ejemplo sencillo...",
+                        fontSize = 13.sp,
+                        color = TextSlateMuted
+                    )
+                },
+                minLines = 3,
+                maxLines = 6,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = TextNavyDark,
+                    unfocusedTextColor = TextNavyDark,
+                    focusedContainerColor = BgPageWhite,
+                    unfocusedContainerColor = BgPageWhite,
+                    focusedBorderColor = AccentIndigo,
+                    unfocusedBorderColor = BorderSlateLight
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_learn_anything_aiso_text_input")
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = onEvaluateWritten,
+                enabled = writtenText.isNotBlank() && !isEvaluating,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentIndigo,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("ai_learn_anything_aiso_evaluate_text_button")
+            ) {
+                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Evaluar mi Explicación Escrita con Método AISO",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            TextButton(onClick = onSpeakModelAnswer) {
+                Icon(
+                    Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = null,
+                    tint = AccentIndigo,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    "🔊 Oír ejemplo de explicación modelo AISO",
+                    fontSize = 12.sp,
+                    color = AccentIndigo,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (result != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = AccentEmeraldSoft,
+                    border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Puntuación Reto AISO: ${result.clarityScorePercent}%",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = Color(0xFF065F46)
+                            )
+                            IconButton(
+                                onClick = { onSpeakFeedback(result.aiFeedback) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = "Escuchar evaluación AISO",
+                                    tint = AccentEmerald
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Tu explicación evaluada: “${result.spokenText}”",
+                            fontSize = 12.sp,
+                            fontStyle = FontStyle.Italic,
+                            color = TextSlateBody
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        if (isEvaluating) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = AccentEmerald
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "AISO IA está perfeccionando tu evaluación...",
+                                    fontSize = 12.sp,
+                                    color = TextNavyDark
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+
+                        Text(
+                            text = "🤖 Evaluación AISO IA (Claridad, Ejemplo y Estructura):\n${result.aiFeedback}",
+                            fontSize = 13.sp,
+                            color = TextNavyDark,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AisoPillarBadge(
+    number: String,
+    title: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = BgPageWhite,
+        border = BorderStroke(1.dp, BorderSlateLight),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = AccentEmeraldSoft,
+                modifier = Modifier.size(18.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = number,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AccentEmerald
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = title,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextNavyDark,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1136,31 +2168,39 @@ private fun InteractiveTopicChatSection(
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, Color(0xFFC4B5FD)),
+        colors = CardDefaults.cardColors(containerColor = CardPureWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, BorderSlateLight),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Forum,
-                    contentDescription = null,
-                    tint = Color(0xFF6D28D9),
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AccentIndigoSoft,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Forum,
+                            contentDescription = null,
+                            tint = AccentIndigo,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Chat Socrático e Inductivo sobre «$topic»",
+                        text = "Tutor AISO IA sobre «$topic»",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
-                        color = Color(0xFF2E1065)
+                        color = TextNavyDark
                     )
                     Text(
-                        text = "Haz cualquier pregunta o toca una sugerencia para profundizar con la IA",
+                        text = "Pregunta cualquier duda o pide ejemplos adicionales al instante",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = TextSlateMuted
                     )
                 }
             }
@@ -1174,15 +2214,15 @@ private fun InteractiveTopicChatSection(
                 items(quickPrompts) { prompt ->
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFFF3E8FF),
-                        border = BorderStroke(1.dp, Color(0xFFD8B4FE)),
+                        color = AccentIndigoSoft,
+                        border = BorderStroke(1.dp, AccentIndigoBorder),
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .clickable(enabled = !isChatLoading) { onSendPrompt(prompt) }
                     ) {
                         Text(
                             text = prompt,
-                            color = Color(0xFF581C87),
+                            color = AccentIndigo,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -1210,15 +2250,15 @@ private fun InteractiveTopicChatSection(
                                 bottomStart = if (msg.isUser) 14.dp else 4.dp,
                                 bottomEnd = if (msg.isUser) 4.dp else 14.dp
                             ),
-                            color = if (msg.isUser) Color(0xFF5B21B6) else Color(0xFFF5F3FF),
-                            border = if (msg.isUser) null else BorderStroke(1.dp, Color(0xFFDDD6FE)),
+                            color = if (msg.isUser) AccentIndigo else BgPageWhite,
+                            border = if (msg.isUser) null else BorderStroke(1.dp, BorderSlateLight),
                             modifier = Modifier.widthIn(max = 310.dp)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = msg.text,
                                     fontSize = 13.sp,
-                                    color = if (msg.isUser) Color.White else Color(0xFF1F2937),
+                                    color = if (msg.isUser) Color.White else TextNavyDark,
                                     lineHeight = 18.sp
                                 )
                                 if (!msg.isUser) {
@@ -1235,10 +2275,15 @@ private fun InteractiveTopicChatSection(
                                                 Icons.AutoMirrored.Filled.VolumeUp,
                                                 contentDescription = "Escuchar respuesta",
                                                 modifier = Modifier.size(14.dp),
-                                                tint = Color(0xFF6D28D9)
+                                                tint = AccentIndigo
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Oír", fontSize = 11.sp, color = Color(0xFF6D28D9), fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "Oír",
+                                                fontSize = 11.sp,
+                                                color = AccentIndigo,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                     }
                                 }
@@ -1259,7 +2304,11 @@ private fun InteractiveTopicChatSection(
                     value = inputText,
                     onValueChange = onInputChange,
                     placeholder = {
-                        Text("Pregunta tu duda sobre $topic...", fontSize = 13.sp)
+                        Text(
+                            "Pregunta tu duda sobre $topic...",
+                            fontSize = 13.sp,
+                            color = TextSlateMuted
+                        )
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -1267,6 +2316,14 @@ private fun InteractiveTopicChatSection(
                         onSend = {
                             if (inputText.isNotBlank()) onSendPrompt(inputText)
                         }
+                    ),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextNavyDark,
+                        unfocusedTextColor = TextNavyDark,
+                        focusedContainerColor = BgPageWhite,
+                        unfocusedContainerColor = BgPageWhite,
+                        focusedBorderColor = AccentIndigo,
+                        unfocusedBorderColor = BorderSlateLight
                     ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -1278,229 +2335,12 @@ private fun InteractiveTopicChatSection(
                     onClick = { if (inputText.isNotBlank()) onSendPrompt(inputText) },
                     enabled = inputText.isNotBlank() && !isChatLoading,
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = Color(0xFF6D28D9),
+                        containerColor = AccentIndigo,
                         contentColor = Color.White
                     ),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar pregunta")
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FeynmanVoiceLabCard(
-    topic: String,
-    challenge: FeynmanVoiceChallenge,
-    isListeningMic: Boolean,
-    isEvaluating: Boolean,
-    result: FeynmanEvaluationResult?,
-    onToggleMic: () -> Unit,
-    onSpeakPrompt: () -> Unit,
-    onSpeakModelAnswer: () -> Unit,
-    onSpeakFeedback: (String) -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        Icons.Default.RecordVoiceOver,
-                        contentDescription = null,
-                        tint = Color(0xFF047857),
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "RETO DE VOZ · MÉTODO FEYNMAN CON IA",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF047857)
-                        )
-                        Text(
-                            text = "Explícalo con tus propias palabras",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            color = Color(0xFF064E3B)
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onSpeakPrompt,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = "Escuchar reto Feynman",
-                        tint = Color(0xFF047857)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = challenge.promptQuestion,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFFBEB),
-                border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "💡 Pista para estructurar tu voz: ${challenge.guidingHint}",
-                    fontSize = 12.sp,
-                    color = Color(0xFF92400E),
-                    modifier = Modifier.padding(10.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Conceptos clave a conectar en tu explicación:",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                challenge.keyConcepts.forEach { concept ->
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFECFDF5),
-                        border = BorderStroke(1.dp, Color(0xFF6EE7B7))
-                    ) {
-                        Text(
-                            text = "🔑 $concept",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF065F46),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Button(
-                onClick = onToggleMic,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isListeningMic) Color(0xFFDC2626) else Color(0xFF059669)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("ai_learn_anything_feynman_mic_button")
-            ) {
-                Icon(
-                    if (isListeningMic) Icons.Default.Stop else Icons.Default.Mic,
-                    contentDescription = null
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isListeningMic) "Escuchando tu explicación... (Toca para terminar)" else "🎙️ Explicar con mi Voz para Evaluación IA",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            TextButton(onClick = onSpeakModelAnswer) {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("🔊 Oír ejemplo de explicación sencilla modelo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-
-            if (result != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFECFDF5),
-                    border = BorderStroke(1.5.dp, Color(0xFF10B981)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Claridad Inductiva (Feynman): ${result.clarityScorePercent}%",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                color = Color(0xFF065F46)
-                            )
-                            IconButton(
-                                onClick = { onSpeakFeedback(result.aiFeedback) },
-                                modifier = Modifier.size(30.dp)
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = "Escuchar evaluación",
-                                    tint = Color(0xFF047857)
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Tu explicación capturada: “${result.spokenText}”",
-                            fontSize = 12.sp,
-                            fontStyle = FontStyle.Italic,
-                            color = Color(0xFF374151)
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        if (isEvaluating) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Gemini IA está evaluando tu razonamiento...", fontSize = 12.sp)
-                            }
-                        } else {
-                            Text(
-                                text = "🤖 Retroalimentación del Tutor IA:\n${result.aiFeedback}",
-                                fontSize = 13.sp,
-                                color = Color(0xFF1F2937),
-                                lineHeight = 18.sp
-                            )
-                        }
-                    }
                 }
             }
         }

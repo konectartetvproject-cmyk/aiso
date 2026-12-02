@@ -531,7 +531,7 @@ private fun AiPromptDiscoveryCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "TUTOR DE INGLÉS CON GEMINI IA",
+                            text = "TUTOR DE INGLÉS CON AISO IA",
                             color = Color(0xFF6EE7B7),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1578,7 +1578,7 @@ private fun PronunciationVoiceLabCard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Gemini IA está analizando tu pronunciación...", fontSize = 12.sp)
+                                Text("AISO IA está analizando tu pronunciación...", fontSize = 12.sp)
                             }
                         } else {
                             Text(

@@ -9,12 +9,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
@@ -31,7 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class StagePoint(
     val id: Int,
@@ -97,13 +101,17 @@ fun StageMovementGameScreen(
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+    val scope = rememberCoroutineScope()
     var score by remember { mutableIntStateOf(0) }
     var streak by remember { mutableIntStateOf(0) }
+    var bestStreak by remember { mutableIntStateOf(0) }
     var currentSpeakerPosition by remember { mutableIntStateOf(4) }
 
     var currentLevel by remember { mutableIntStateOf(1) } // 1 = Zonas, 2 = Estrategia, 3 = Contrarreloj 45s
     var targetPoint by remember { mutableStateOf(stagePoints.first { it.id != 4 }) }
+    val dynamicIntents = remember { mutableStateListOf<StrategicIntent>().apply { addAll(strategicIntents) } }
     var targetIntent by remember { mutableStateOf(strategicIntents.first()) }
+    var isGeneratingAiIntent by remember { mutableStateOf(false) }
 
     var timeLeft by remember { mutableIntStateOf(45) }
     var isTimerRunning by remember { mutableStateOf(false) }
@@ -143,11 +151,60 @@ fun StageMovementGameScreen(
             }
             targetPoint = next
         } else {
-            var next = strategicIntents.random()
-            while (next.validPoints.contains(newPos) && next.validPoints.size < 3) {
-                next = strategicIntents.random()
+            var next = dynamicIntents.random()
+            var guard = 0
+            while (next.validPoints.contains(newPos) && next.validPoints.size < 3 && guard < 10) {
+                next = dynamicIntents.random()
+                guard++
             }
             targetIntent = next
+        }
+    }
+
+    fun generateAiStageMission() {
+        if (isGeneratingAiIntent) return
+        isGeneratingAiIntent = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val zones = listOf(
+                    "FRONT" to listOf(6, 7, 8),
+                    "CENTER" to listOf(4),
+                    "BACK" to listOf(0, 1, 2),
+                    "RIGHT" to listOf(0, 3, 6),
+                    "LEFT" to listOf(2, 5, 8)
+                )
+                val chosenZone = zones.random()
+                val zoneDesc = when (chosenZone.first) {
+                    "FRONT" -> "avanzar al Proscenio/Frente para contar algo íntimo o emotivo"
+                    "CENTER" -> "situarse en el Centro de Poder para declarar una tesis de máxima autoridad"
+                    "BACK" -> "retroceder a la zona trasera para dar perspectiva reflexiva y pausa"
+                    "RIGHT" -> "desplazarse a la derecha del orador para conectar con el sector izquierdo de la sala"
+                    else -> "desplazarse a la izquierda del orador para conectar con el sector derecho de la sala"
+                }
+                val prompt = """
+                    Crea una situación breve de discurso (máximo 16 palabras) donde el orador necesite $zoneDesc.
+                    Sin comillas, en una sola línea directa.
+                """.trimIndent()
+                val text = model.generateContent(prompt).text?.trim().orEmpty()
+                if (text.isNotBlank()) {
+                    val newIntent = StrategicIntent(
+                        description = "✨ Misión IA: $text",
+                        validPoints = chosenZone.second,
+                        coachingTip = "¡Excelente lectura espacial del escenario en esta misión generada con IA!"
+                    )
+                    dynamicIntents.add(0, newIntent)
+                    currentLevel = 2
+                    targetIntent = newIntent
+                    lastFeedbackText = "✨ Nueva Misión Escénica IA lista: elige el cuadrante ideal."
+                }
+            } catch (_: Exception) {
+                currentLevel = 2
+                targetIntent = dynamicIntents.random()
+            } finally {
+                isGeneratingAiIntent = false
+            }
         }
     }
 
@@ -181,29 +238,57 @@ fun StageMovementGameScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Desplazamiento Escénico", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            "Domina las 9 Zonas de Poder en el Escenario",
+                            "Desplazamiento Escénico",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            "9 Zonas de Poder • Rachas y Misiones IA",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFF047857)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Atrás",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 actions = {
+                    TextButton(
+                        onClick = { generateAiStageMission() },
+                        enabled = !isGeneratingAiIntent
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "Misión IA",
+                            tint = Color(0xFF7C3AED),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            if (isGeneratingAiIntent) "IA..." else "+ Reto IA",
+                            color = Color(0xFF7C3AED),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
+                    }
                     IconButton(onClick = { showGuideDialog = true }) {
-                        Icon(Icons.Default.Info, contentDescription = "Guía del escenario")
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = "Guía del escenario",
+                            tint = Color(0xFF047857)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = Color(0xFFECFDF5)
                 )
             )
         }
@@ -214,7 +299,11 @@ fun StageMovementGameScreen(
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFECFDF5),
+                            Color(0xFFD1FAE5),
+                            Color(0xFFF0FDFA)
+                        )
                     )
                 )
                 .verticalScroll(rememberScrollState())
@@ -222,7 +311,7 @@ fun StageMovementGameScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Selector de Nivel
+            // Selector de Nivel Luminoso
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = currentLevel == 1,
@@ -230,7 +319,13 @@ fun StageMovementGameScreen(
                         currentLevel = 1
                         pickNextChallenge(currentSpeakerPosition)
                     },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Color(0xFF059669),
+                        activeContentColor = Color.White,
+                        inactiveContainerColor = Color.White,
+                        inactiveContentColor = Color(0xFF334155)
+                    )
                 ) {
                     Text("1. Zonas", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -240,9 +335,15 @@ fun StageMovementGameScreen(
                         currentLevel = 2
                         pickNextChallenge(currentSpeakerPosition)
                     },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Color(0xFF059669),
+                        activeContentColor = Color.White,
+                        inactiveContainerColor = Color.White,
+                        inactiveContentColor = Color(0xFF334155)
+                    )
                 ) {
-                    Text("2. Estrategia", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("2. Estrategia IA", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 SegmentedButton(
                     selected = currentLevel == 3,
@@ -250,7 +351,13 @@ fun StageMovementGameScreen(
                         currentLevel = 3
                         pickNextChallenge(currentSpeakerPosition)
                     },
-                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
+                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Color(0xFF059669),
+                        activeContentColor = Color.White,
+                        inactiveContainerColor = Color.White,
+                        inactiveContentColor = Color(0xFF334155)
+                    )
                 ) {
                     Text("3. Reto 45s", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -263,33 +370,34 @@ fun StageMovementGameScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = Color(0xFF1E293B),
+                    color = Color.White,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF334155))
+                    border = BorderStroke(1.5.dp, Color(0xFFA7F3D0)),
+                    shadowElevation = 2.dp
                 ) {
                     Text(
                         text = "🏆 Puntos: $score",
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = Color(0xFF065F46),
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
 
                 if (currentLevel == 3) {
                     Surface(
-                        color = if (timeLeft <= 10) Color(0xFF7F1D1D) else Color(0xFF1E293B),
+                        color = if (timeLeft <= 10) Color(0xFFFFE4E6) else Color.White,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, if (timeLeft <= 10) Color(0xFFF87171) else Color(0xFF38BDF8))
+                        border = BorderStroke(1.5.dp, if (timeLeft <= 10) Color(0xFFE11D48) else Color(0xFF0284C7))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Timer, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "${timeLeft}s",
-                                color = Color.White,
+                                color = if (timeLeft <= 10) Color(0xFFBE123C) else Color(0xFF1E293B),
                                 fontWeight = FontWeight.Black
                             )
                         }
@@ -297,9 +405,9 @@ fun StageMovementGameScreen(
                 }
 
                 Surface(
-                    color = Color(0xFF1E293B),
+                    color = Color(0xFFFFFBEB),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f))
+                    border = BorderStroke(1.5.dp, Color(0xFFF59E0B))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -308,24 +416,26 @@ fun StageMovementGameScreen(
                         Icon(
                             imageVector = Icons.Default.Star,
                             contentDescription = "Racha",
-                            tint = Color(0xFFFBBF24),
+                            tint = Color(0xFFD97706),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Racha x$streak",
+                            text = "🔥 Racha x$streak (Máx $bestStreak)",
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFFBBF24)
+                            fontSize = 12.sp,
+                            color = Color(0xFFB45309)
                         )
                     }
                 }
             }
 
-            // Consigna Actual
+            // Consigna Actual Luminosa
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.5.dp, Color(0xFF0D9488)),
+                border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -338,24 +448,25 @@ fun StageMovementGameScreen(
                         text = if (currentLevel == 1) "DESPLAZA AL ORADOR HACIA:" else "OBJETIVO COMUNICATIVO:",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF2DD4BF)
+                        color = Color(0xFF059669)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (currentLevel == 1) targetPoint.name else targetIntent.description,
                         fontSize = if (currentLevel == 1) 22.sp else 16.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = Color(0xFF1E293B),
                         textAlign = TextAlign.Center
                     )
                 }
             }
 
-            // Escenario Teatral 3x3
+            // Escenario Teatral 3x3 Luminoso
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                border = BorderStroke(2.dp, Color(0xFF475569)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(2.dp, Color(0xFF34D399)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1.02f)
@@ -368,7 +479,7 @@ fun StageMovementGameScreen(
                 ) {
                     Text(
                         text = "FONDO DEL ESCENARIO (Perspectiva del Orador)",
-                        color = Color(0xFF64748B),
+                        color = Color(0xFF047857),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center,
@@ -398,9 +509,9 @@ fun StageMovementGameScreen(
                                     )
                                     val bgColor by animateColorAsState(
                                         targetValue = when {
-                                            isCurrentPosition -> Color(0xFF0D9488)
-                                            point.id == 4 -> Color(0xFF1E293B)
-                                            else -> Color(0xFF1E293B).copy(alpha = 0.7f)
+                                            isCurrentPosition -> Color(0xFF059669)
+                                            point.id == 4 -> Color(0xFFFEF3C7)
+                                            else -> Color(0xFFECFDF5)
                                         },
                                         label = "stage_node_bg"
                                     )
@@ -413,8 +524,12 @@ fun StageMovementGameScreen(
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(bgColor)
                                             .border(
-                                                width = if (isCurrentPosition) 2.5.dp else 1.dp,
-                                                color = if (isCurrentPosition) Color(0xFF5EEAD4) else Color(0xFF334155),
+                                                width = if (isCurrentPosition) 2.5.dp else 1.5.dp,
+                                                color = when {
+                                                    isCurrentPosition -> Color(0xFF047857)
+                                                    point.id == 4 -> Color(0xFFF59E0B)
+                                                    else -> Color(0xFF6EE7B7)
+                                                },
                                                 shape = RoundedCornerShape(16.dp)
                                             )
                                             .clickable(enabled = currentLevel != 3 || isTimerRunning) {
@@ -426,9 +541,12 @@ fun StageMovementGameScreen(
                                                 }
                                                 lastMoveWasCorrect = isCorrect
                                                 if (isCorrect) {
-                                                    score += 15 + (streak * 5)
                                                     streak++
-                                                    lastFeedbackText = "✅ ${point.name}: ${point.bookMeaning}"
+                                                    if (streak > bestStreak) bestStreak = streak
+                                                    val mult = (1 + streak / 3).coerceAtMost(4)
+                                                    val pts = 15 * mult
+                                                    score += pts
+                                                    lastFeedbackText = "✅ ${point.name} (+$pts pts): ${point.bookMeaning}"
                                                     pickNextChallenge(point.id)
                                                 } else {
                                                     streak = 0
@@ -450,20 +568,20 @@ fun StageMovementGameScreen(
                                                 )
                                                 Text(
                                                     text = "ORADOR",
-                                                    color = Color(0xFFA7F3D0),
+                                                    color = Color.White,
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Black
                                                 )
                                             } else {
                                                 Text(
                                                     text = "${point.id + 1}",
-                                                    color = Color(0xFF94A3B8),
+                                                    color = if (point.id == 4) Color(0xFFB45309) else Color(0xFF065F46),
                                                     fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 16.sp
                                                 )
                                                 Text(
                                                     text = point.shortTag,
-                                                    color = Color(0xFF64748B),
+                                                    color = if (point.id == 4) Color(0xFFD97706) else Color(0xFF047857),
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
@@ -475,15 +593,16 @@ fun StageMovementGameScreen(
                         }
                     }
 
-                    // Borde del Proscenio
+                    // Borde del Proscenio Luminoso
                     Surface(
-                        color = Color(0xFFF59E0B).copy(alpha = 0.2f),
+                        color = Color(0xFFFEF3C7),
                         shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "▼ BORDE DEL ESCENARIO / PROSCENIO ▼",
-                            color = Color(0xFFFBBF24),
+                            color = Color(0xFFB45309),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center,
@@ -500,9 +619,9 @@ fun StageMovementGameScreen(
             ) {
                 listOf("Sector Izq. Público", "Sector Central", "Sector Der. Público").forEach { sector ->
                     Surface(
-                        color = Color(0xFF1E293B),
+                        color = Color.White,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color(0xFF334155)),
+                        border = BorderStroke(1.dp, Color(0xFF6EE7B7)),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
@@ -510,35 +629,40 @@ fun StageMovementGameScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(sector, color = Color(0xFFCBD5E1), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(sector, color = Color(0xFF1E293B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            // Retroalimentación Pedagógica Instantánea
+            // Retroalimentación Pedagógica Instantánea Luminosa
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = when (lastMoveWasCorrect) {
-                    true -> Color(0xFF064E3B)
-                    false -> Color(0xFF7F1D1D)
-                    null -> Color(0xFF1E293B)
+                    true -> Color(0xFFD1FAE5)
+                    false -> Color(0xFFFFE4E6)
+                    null -> Color.White
                 },
                 border = BorderStroke(
-                    1.dp,
+                    1.5.dp,
                     when (lastMoveWasCorrect) {
                         true -> Color(0xFF10B981)
-                        false -> Color(0xFFF87171)
-                        null -> Color(0xFF334155)
+                        false -> Color(0xFFE11D48)
+                        null -> Color(0xFF6EE7B7)
                     }
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = lastFeedbackText,
-                    color = Color.White,
+                    color = when (lastMoveWasCorrect) {
+                        true -> Color(0xFF065F46)
+                        false -> Color(0xFF9F1239)
+                        null -> Color(0xFF1E293B)
+                    },
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     modifier = Modifier.padding(14.dp)
@@ -553,11 +677,11 @@ fun StageMovementGameScreen(
                         streak = 0
                         isTimerRunning = true
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    Text("Repetir Reto de 45 Segundos", fontWeight = FontWeight.ExtraBold)
+                    Text("Repetir Reto de 45 Segundos", fontWeight = FontWeight.ExtraBold, color = Color.White)
                 }
             }
         }

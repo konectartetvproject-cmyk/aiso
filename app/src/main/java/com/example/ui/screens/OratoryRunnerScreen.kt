@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
@@ -38,6 +39,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.viewmodel.OratoryRunnerViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,40 +52,83 @@ fun OratoryRunnerScreen(
 ) {
     BackHandler { onBack() }
     val state by viewModel.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var aiStageMission by remember {
+        mutableStateOf("Misión Escénica: Prioriza recolectar Pausas de Poder en el Centro del Escenario.")
+    }
+    var isGeneratingMission by remember { mutableStateOf(false) }
+
+    fun generateNewRunnerMission() {
+        if (isGeneratingMission) return
+        isGeneratingMission = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val resp = model.generateContent(
+                    "Genera un consejo o misión corta de 1 línea (máximo 18 palabras) sobre dominio del escenario, mirada o pausas para un juego de carrera de oratoria."
+                ).text?.trim().orEmpty()
+                if (resp.isNotBlank()) {
+                    aiStageMission = "✨ Reto IA: $resp"
+                }
+            } catch (_: Exception) {
+                aiStageMission = "✨ Reto IA: Mantén una racha x3 moviéndote entre el Sector Izquierdo y el Centro de Poder."
+            } finally {
+                isGeneratingMission = false
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Oratory Runner", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            "Carrera Escénica • Nivel ${state.level}",
+                            "Oratory Runner",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            "Carrera Escénica Luminosa • Nivel ${state.level}",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.75f)
+                            color = Color(0xFFB45309)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { generateNewRunnerMission() },
+                        enabled = !isGeneratingMission
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "Reto IA",
+                            tint = Color(0xFF7C3AED)
+                        )
+                    }
                     if (state.isPlaying && !state.isGameOver) {
                         IconButton(onClick = { viewModel.togglePause() }) {
                             Icon(
                                 imageVector = if (state.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                contentDescription = if (state.isPaused) "Reanudar" else "Pausar"
+                                contentDescription = if (state.isPaused) "Reanudar" else "Pausar",
+                                tint = Color(0xFF1E293B)
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = Color(0xFFFFFBEB)
                 )
             )
         }
@@ -91,7 +139,11 @@ fun OratoryRunnerScreen(
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        listOf(
+                            Color(0xFFFFFBEB),
+                            Color(0xFFFEF3C7),
+                            Color(0xFFE0F2FE)
+                        )
                     )
                 )
         ) {
@@ -105,35 +157,37 @@ fun OratoryRunnerScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFFFF9800).copy(alpha = 0.18f),
+                        color = Color(0xFFFEF3C7),
+                        border = BorderStroke(2.dp, Color(0xFFF59E0B)),
                         modifier = Modifier.size(96.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text("🏃‍♂️", fontSize = 48.sp)
                         }
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
                     Text(
                         text = "Carrera de Oratoria AISO",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = Color(0xFF1E293B),
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Avanza por los 3 sectores del escenario recolectando técnicas de poder y esquivando lo que sabotea tu discurso.",
+                        text = "Avanza por los 3 sectores del escenario iluminado recolectando técnicas de poder, sumando rachas de combo y esquivando lo que sabotea tu discurso.",
                         textAlign = TextAlign.Center,
-                        color = Color(0xFFCBD5E1),
+                        color = Color(0xFF475569),
                         fontSize = 15.sp,
                         lineHeight = 22.sp
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, Color(0xFF334155)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFFFCD34D)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -142,20 +196,37 @@ fun OratoryRunnerScreen(
                         ) {
                             Text(
                                 "GUÍA RÁPIDA DE ELEMENTOS:",
-                                color = Color(0xFFFBBF24),
+                                color = Color(0xFFB45309),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 12.sp
                             )
-                            Text("✅ Recolecta: 💡 Idea Central (+15) • 👀 Mirada (+20) • ⏸️ Pausa de Poder (+25)", color = Color(0xFF86EFAC), fontSize = 13.sp)
-                            Text("🛡️ Power-Up: Respiración de Caja (te protege de 1 impacto)", color = Color(0xFF38BDF8), fontSize = 13.sp)
-                            Text("❌ Esquiva: 🗯️ Muletillas • 😰 Pánico • 🌫️ Mente en Blanco • 🎯 Pregunta Trampa", color = Color(0xFFFCA5A5), fontSize = 13.sp)
+                            Text("✅ Recolecta: 💡 Idea Central (+15) • 👀 Mirada (+20) • ⏸️ Pausa de Poder (+25)", color = Color(0xFF047857), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("🛡️ Power-Up: Respiración de Caja (te protege de 1 impacto)", color = Color(0xFF0284C7), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("❌ Esquiva: 🗯️ Muletillas • 😰 Pánico • 🌫️ Mente en Blanco • 🎯 Pregunta Trampa", color = Color(0xFFBE123C), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = { generateNewRunnerMission() },
+                        enabled = !isGeneratingMission,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFF7C3AED)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF7C3AED)
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isGeneratingMission) "Generando misión IA..." else "+ Generar Misión Escénica con IA", fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = { viewModel.startGame() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9800)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -165,16 +236,17 @@ fun OratoryRunnerScreen(
                             "¡Salir al Escenario!",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF0F172A)
+                            color = Color.White
                         )
                     }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // HUD Superior
+                    // HUD Superior Luminoso
                     Surface(
-                        color = Color(0xFF1E293B),
-                        tonalElevation = 4.dp,
+                        color = Color.White,
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -188,16 +260,16 @@ fun OratoryRunnerScreen(
                                         Icon(
                                             imageVector = if (i <= state.lives) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                             contentDescription = "Confianza",
-                                            tint = if (i <= state.lives) Color(0xFFEF4444) else Color.Gray,
+                                            tint = if (i <= state.lives) Color(0xFFE11D48) else Color(0xFFCBD5E1),
                                             modifier = Modifier.size(22.dp)
                                         )
                                     }
                                     if (state.hasShield) {
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Surface(
-                                            color = Color(0xFF0284C7).copy(alpha = 0.25f),
+                                            color = Color(0xFFE0F2FE),
                                             shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF38BDF8))
+                                            border = BorderStroke(1.dp, Color(0xFF0284C7))
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -206,11 +278,11 @@ fun OratoryRunnerScreen(
                                                 Icon(
                                                     Icons.Default.Shield,
                                                     contentDescription = "Escudo",
-                                                    tint = Color(0xFF38BDF8),
+                                                    tint = Color(0xFF0284C7),
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text("Escudo", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                Text("Escudo", color = Color(0xFF0284C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -222,12 +294,13 @@ fun OratoryRunnerScreen(
                                 ) {
                                     if (state.combo > 1) {
                                         Surface(
-                                            color = Color(0xFFF59E0B).copy(alpha = 0.2f),
-                                            shape = RoundedCornerShape(8.dp)
+                                            color = Color(0xFFFEF3C7),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, Color(0xFFF59E0B))
                                         ) {
                                             Text(
-                                                text = "🔥 x${(1 + (state.combo / 4)).coerceAtMost(4)} (${state.combo})",
-                                                color = Color(0xFFFBBF24),
+                                                text = "🔥 Combo x${(1 + (state.combo / 4)).coerceAtMost(4)} (${state.combo})",
+                                                color = Color(0xFFB45309),
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 12.sp,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -236,16 +309,17 @@ fun OratoryRunnerScreen(
                                     }
                                     Text(
                                         text = "${state.score} pts",
-                                        color = Color.White,
+                                        color = Color(0xFF1E293B),
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 20.sp
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = state.lastFeedback,
-                                color = Color(0xFF94A3B8),
+                                text = state.lastFeedback.ifBlank { aiStageMission },
+                                color = Color(0xFF475569),
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -253,7 +327,7 @@ fun OratoryRunnerScreen(
                         }
                     }
 
-                    // Pista de 3 Carriles
+                    // Pista de 3 Carriles Luminosa
                     BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)
@@ -281,12 +355,12 @@ fun OratoryRunnerScreen(
                         val laneWidth = maxWidth / 3
                         val laneNames = listOf("Sector Izq.", "Centro Poder", "Sector Der.")
 
-                        // Fondo de carriles interactivos (tocar para moverse a ese carril)
+                        // Fondo de carriles interactivos claros
                         Row(modifier = Modifier.fillMaxSize()) {
                             for (laneIndex in 0..2) {
                                 val isCurrentLane = state.playerLane == laneIndex
                                 val bgColor by animateColorAsState(
-                                    if (isCurrentLane) Color(0xFF1E293B).copy(alpha = 0.65f)
+                                    if (isCurrentLane) Color.White.copy(alpha = 0.65f)
                                     else Color.Transparent,
                                     label = "lane_bg"
                                 )
@@ -299,12 +373,22 @@ fun OratoryRunnerScreen(
                                         .padding(top = 8.dp),
                                     contentAlignment = Alignment.TopCenter
                                 ) {
-                                    Text(
-                                        text = laneNames[laneIndex],
-                                        color = if (isCurrentLane) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.25f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Surface(
+                                        color = if (isCurrentLane) Color(0xFFFEF3C7) else Color.White.copy(alpha = 0.7f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isCurrentLane) Color(0xFFF59E0B) else Color(0xFFCBD5E1)
+                                        )
+                                    ) {
+                                        Text(
+                                            text = laneNames[laneIndex],
+                                            color = if (isCurrentLane) Color(0xFFB45309) else Color(0xFF64748B),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -314,17 +398,17 @@ fun OratoryRunnerScreen(
                             val third = size.width / 3f
                             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(24f, 20f), 0f)
                             drawLine(
-                                color = Color.White.copy(alpha = 0.18f),
+                                color = Color(0xFFD97706).copy(alpha = 0.35f),
                                 start = Offset(third, 0f),
                                 end = Offset(third, size.height),
-                                strokeWidth = 3f,
+                                strokeWidth = 4f,
                                 pathEffect = dashEffect
                             )
                             drawLine(
-                                color = Color.White.copy(alpha = 0.18f),
+                                color = Color(0xFFD97706).copy(alpha = 0.35f),
                                 start = Offset(third * 2, 0f),
                                 end = Offset(third * 2, size.height),
-                                strokeWidth = 3f,
+                                strokeWidth = 4f,
                                 pathEffect = dashEffect
                             )
                         }
@@ -334,7 +418,7 @@ fun OratoryRunnerScreen(
                             val isObstacle = item.type.isObstacle
                             val cardColor = when {
                                 item.type.grantsShield -> Color(0xFF0284C7)
-                                isObstacle -> Color(0xFFDC2626)
+                                isObstacle -> Color(0xFFE11D48)
                                 else -> Color(0xFF059669)
                             }
                             Box(
@@ -349,10 +433,10 @@ fun OratoryRunnerScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = cardColor.copy(alpha = 0.92f),
+                                    color = cardColor,
                                     border = BorderStroke(
                                         1.5.dp,
-                                        if (isObstacle) Color(0xFFFCA5A5) else Color(0xFFA7F3D0)
+                                        Color.White
                                     ),
                                     shadowElevation = 4.dp
                                 ) {
@@ -396,11 +480,11 @@ fun OratoryRunnerScreen(
                                         .clip(CircleShape)
                                         .background(
                                             if (state.hasShield) Color(0xFF0284C7)
-                                            else Color(0xFFF59E0B)
+                                            else Color(0xFFD97706)
                                         )
                                         .border(
                                             width = 3.dp,
-                                            color = if (state.hasShield) Color(0xFF7DD3FC) else Color.White,
+                                            color = Color.White,
                                             shape = CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
@@ -409,12 +493,13 @@ fun OratoryRunnerScreen(
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Surface(
-                                    color = Color(0xFF0F172A).copy(alpha = 0.85f),
-                                    shape = RoundedCornerShape(6.dp)
+                                    color = Color.White,
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFD97706))
                                 ) {
                                     Text(
                                         text = if (state.hasShield) "ORADOR BLINDADO" else "ORADOR",
-                                        color = Color.White,
+                                        color = Color(0xFF1E293B),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -424,10 +509,11 @@ fun OratoryRunnerScreen(
                         }
                     }
 
-                    // Controles Inferiores Táctiles (Botones Izquierda / Derecha)
+                    // Controles Inferiores Táctiles Luminosos
                     Surface(
-                        color = Color(0xFF0F172A),
-                        tonalElevation = 8.dp,
+                        color = Color.White,
+                        shadowElevation = 8.dp,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -443,8 +529,8 @@ fun OratoryRunnerScreen(
                                 enabled = state.playerLane > 0 && !state.isPaused,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color(0xFF1E293B),
-                                    contentColor = Color.White
+                                    containerColor = Color(0xFFFEF3C7),
+                                    contentColor = Color(0xFFB45309)
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -452,7 +538,7 @@ fun OratoryRunnerScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Izquierda")
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Izquierda", fontWeight = FontWeight.Bold)
+                                Text("Izquierda", fontWeight = FontWeight.ExtraBold)
                             }
 
                             FilledTonalButton(
@@ -460,14 +546,14 @@ fun OratoryRunnerScreen(
                                 enabled = state.playerLane < 2 && !state.isPaused,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = Color(0xFF1E293B),
-                                    contentColor = Color.White
+                                    containerColor = Color(0xFFFEF3C7),
+                                    contentColor = Color(0xFFB45309)
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(52.dp)
                             ) {
-                                Text("Derecha", fontWeight = FontWeight.Bold)
+                                Text("Derecha", fontWeight = FontWeight.ExtraBold)
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Derecha")
                             }
@@ -475,19 +561,20 @@ fun OratoryRunnerScreen(
                     }
                 }
 
-                // Modal de Fin de Juego
+                // Modal de Fin de Juego Luminoso
                 if (state.isGameOver) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.82f))
+                            .background(Color(0xFF0F172A).copy(alpha = 0.45f))
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Card(
                             shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                            border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            border = BorderStroke(2.dp, Color(0xFFF59E0B)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -500,7 +587,7 @@ fun OratoryRunnerScreen(
                                     text = "¡Fin del Recorrido Escénico!",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = Color(0xFF1E293B),
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -508,22 +595,23 @@ fun OratoryRunnerScreen(
                                     text = "Puntuación: ${state.score} pts",
                                     fontSize = 26.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = Color(0xFFFBBF24)
+                                    color = Color(0xFFD97706)
                                 )
                                 Text(
                                     text = "Récord de la sesión: ${state.highScore} pts • Nivel ${state.level}",
                                     fontSize = 13.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = Color(0xFF64748B)
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Surface(
-                                    color = Color(0xFF0F172A),
+                                    color = Color(0xFFFFFBEB),
                                     shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = "💡 Consejo AISO: Cuando sientas que una muletilla («eh», «este») se acerca, reemplázala por una Pausa de Impacto de 2 segundos y respira con el diafragma.",
-                                        color = Color(0xFFCBD5E1),
+                                        color = Color(0xFF334155),
                                         fontSize = 12.sp,
                                         lineHeight = 18.sp,
                                         modifier = Modifier.padding(12.dp)
@@ -532,15 +620,15 @@ fun OratoryRunnerScreen(
                                 Spacer(modifier = Modifier.height(20.dp))
                                 Button(
                                     onClick = { viewModel.startGame() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9800)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(52.dp)
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF0F172A))
+                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Jugar de Nuevo", fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                                    Text("Jugar de Nuevo", fontWeight = FontWeight.ExtraBold, color = Color.White)
                                 }
                             }
                         }

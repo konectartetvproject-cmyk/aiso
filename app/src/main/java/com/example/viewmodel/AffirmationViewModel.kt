@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.model.Affirmation
 import com.example.model.sampleAffirmations
 import com.example.util.AisoOfflineEngine
-import kotlinx.coroutines.delay
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 sealed class AffirmationState {
     object Idle : AffirmationState()
@@ -42,11 +44,29 @@ class AffirmationViewModel : ViewModel() {
         _state.value = AffirmationState.Analyzing
         viewModelScope.launch {
             try {
-                delay(400)
-                val feedback = AisoOfflineEngine.evaluateAffirmationReading(affirmation, spokenText)
-                _state.value = AffirmationState.Feedback(feedback, spokenText)
+                val aiFeedback = runCatching {
+                    val model = Firebase.ai.generativeModel(modelName = "gemini-3.8-flash")
+                    val prompt = """
+                        Eres AISO IA, mentor de mentalidad escénica, inteligencia intrapersonal y proyección vocal basado en 'Los secretos del orador exitoso'.
+                        El usuario practicó en voz alta la siguiente afirmación de poder:
+                        - Categoría: "${affirmation.category}"
+                        - Afirmación objetivo: "${affirmation.text}"
+                        - Transcripción captada de su voz: "$spokenText"
+                        
+                        Evalúa en español de forma inspiradora, empática y práctica:
+                        1. Nivel de Convicción y Precisión Verbal (0 a 100%).
+                        2. Conexión con la Inteligencia Intrapersonal (cómo esta afirmación reprograma el miedo escénico en energía positiva).
+                        3. Ejercicio breve de anclaje corporal y respiración diafragmática para repetirla con máxima autoridad.
+                    """.trimIndent()
+                    withTimeout(30_000L) {
+                        model.generateContent(prompt).text?.trim()?.takeIf { it.isNotBlank() }
+                    }
+                }.getOrNull() ?: AisoOfflineEngine.evaluateAffirmationReading(affirmation, spokenText)
+
+                _state.value = AffirmationState.Feedback(aiFeedback, spokenText)
             } catch (e: Exception) {
-                _state.value = AffirmationState.Error("Error al evaluar afirmación: ${e.message}")
+                val fallback = AisoOfflineEngine.evaluateAffirmationReading(affirmation, spokenText)
+                _state.value = AffirmationState.Feedback(fallback, spokenText)
             }
         }
     }

@@ -597,7 +597,7 @@ class AiMasteryViewModel : ViewModel() {
               "powerOfAiStudioLesson": "Lección inductiva personalizada sobre cómo el poder de AI Studio le permite a un $role construir '$goal' sin barreras técnicas",
               "stepByStepBlueprint": [
                 "Paso 1: Cómo estructurar la visión y primer prompt de su proyecto en AI Studio",
-                "Paso 2: Cómo añadir funciones multimodales de Gemini (voz, cámara, archivos o JSON estructurado) para $goal",
+                "Paso 2: Cómo añadir funciones multimodales de AISO IA (voz, cámara, archivos o JSON estructurado) para $goal",
                 "Paso 3: Cómo iterar el diseño, probar en el emulador/vista previa y exportar o publicar su app/web"
               ],
               "masterPromptTemplate": "Actúa como un desarrollador senior en AI Studio. Necesito crear [descripción completa y detallada de la app o web para $role que logra $goal con módulos, diseño y funciones de IA]...",
@@ -719,7 +719,7 @@ class AiMasteryViewModel : ViewModel() {
                                 id = "ai_ex_${System.currentTimeMillis()}_$i",
                                 skillTitle = item.optString("skillTitle", "Principio AI Studio #${i + 1}").ifBlank { "Principio AI Studio #${i + 1}" },
                                 inductiveHint = hint.ifBlank {
-                                    "💡 Laboratorio AI Studio: Observa cómo dividir tu idea en flujo de usuario, procesamiento con Gemini y módulos visuales produce código limpio y funcional a la primera."
+                                    "💡 Laboratorio AI Studio: Observa cómo dividir tu idea en flujo de usuario, procesamiento con AISO IA y módulos visuales produce código limpio y funcional a la primera."
                                 },
                                 question = question,
                                 options = opts,
@@ -792,20 +792,20 @@ class AiMasteryViewModel : ViewModel() {
             userGoal = cleanGoal,
             experienceLevel = level,
             powerOfAiStudioLesson = "Hasta hace muy poco, si trabajabas como **$cleanRole** y tenías la idea de **«$cleanGoal»**, necesitabas contratar un equipo de programadores durante meses o aprender miles de líneas de código. Piensa en la diferencia entre construir un edificio colocando ladrillo por ladrillo a mano frente a ser el Arquitecto Director que describe los planos y cuenta con un motor robótico que levanta la estructura en minutos.\n\n" +
-                "Eso es exactamente **Google AI Studio Build**: un entorno de creación donde describes en español claro qué pantallas quieres, qué datos debe procesar Gemini (texto, voz, cámara, fotos, PDFs o enlaces de YouTube) y qué diseño visual necesitas. AI Studio escribe el código completo de tu App Android nativa (Kotlin y Jetpack Compose) o de tu Sitio Web interactivo, lo compila en la nube, te muestra el resultado en un emulador en vivo y te permite descargar el APK/AAB o publicarlo en la web.",
+                "Eso es exactamente **Google AI Studio Build**: un entorno de creación donde describes en español claro qué pantallas quieres, qué datos debe procesar AISO IA (texto, voz, cámara, fotos, PDFs o enlaces de YouTube) y qué diseño visual necesitas. AI Studio escribe el código completo de tu App Android nativa (Kotlin y Jetpack Compose) o de tu Sitio Web interactivo, lo compila en la nube, te muestra el resultado en un emulador en vivo y te permite descargar el APK/AAB o publicarlo en la web.",
             stepByStepBlueprint = listOf(
-                "1. Define el Flujo y los Módulos (Arquitectura por Prompts): En lugar de pedir 'hazme una app para $cleanRole', describe 3 bloques claros: 1) Qué introduce el usuario (texto, voz, foto o PDF), 2) Cómo lo transforma Gemini (con salida JSON estructurada) y 3) En qué pestañas o tarjetas se muestra el resultado.",
-                "2. Activa Superpoderes Multimodales y Persistencia: Pídele a AI Studio que integre Firebase AI Logic (para usar Gemini sin exponer claves API), TextToSpeech y SpeechRecognizer (para interacción por voz) y bases de datos como Room o Firestore si necesitas guardar el progreso de tus usuarios.",
+                "1. Define el Flujo y los Módulos (Arquitectura por Prompts): En lugar de pedir 'hazme una app para $cleanRole', describe 3 bloques claros: 1) Qué introduce el usuario (texto, voz, foto o PDF), 2) Cómo lo transforma AISO IA (con salida JSON estructurada) y 3) En qué pestañas o tarjetas se muestra el resultado.",
+                "2. Activa Superpoderes Multimodales y Persistencia: Pídele a AI Studio que integre AISO IA en la nube, TextToSpeech y SpeechRecognizer (para interacción por voz) y bases de datos como Room o Firestore si necesitas guardar el progreso de tus usuarios.",
                 "3. Itera una Función a la Vez y Exporta: Prueba tu aplicación directamente en el emulador interactivo de AI Studio; pide ajustes visuales o nuevas secciones paso a paso, y cuando esté lista, genera tu APK/AAB para Google Play o despliega tu sitio web con un clic."
             ),
             masterPromptTemplate = """
-Actúa como un desarrollador senior en Google AI Studio experto en diseño moderno e integración con Gemini.
+Actúa como un desarrollador senior experto en diseño moderno e integración con AISO IA.
 Me dedico a: $cleanRole.
 Quiero crear un proyecto cuyo objetivo es: $cleanGoal.
 
 Estructura la aplicación con estos 3 bloques:
 1. Flujo de Entrada: Una pantalla principal intuitiva adaptada a $cleanRole donde el usuario pueda ingresar su consulta, hablar por micrófono o subir un archivo/imagen, con un selector de nivel y opciones rápidas sugeridas.
-2. Procesamiento con Gemini (JSON Estructurado): Analiza la entrada del usuario y devuelve un diagnóstico o plan estructurado con puntos clave, ejercicios prácticos interactivos con pistas inductivas previas y retroalimentación inmediata.
+2. Procesamiento con AISO IA (JSON Estructurado): Analiza la entrada del usuario y devuelve un diagnóstico o plan estructurado con puntos clave, ejercicios prácticos interactivos con pistas inductivas previas y retroalimentación inmediata.
 3. Módulos Interactivos: Organiza la pantalla en pestañas claras con lectura en voz alta (TextToSpeech), ejercicios verificables, un chat de asesoría en tiempo real contextualizado en $cleanRole y un reto de voz con evaluación IA.
             """.trimIndent(),
             exercises = listOf(
@@ -815,7 +815,7 @@ Estructura la aplicación con estos 3 bloques:
                     inductiveHint = "💡 Laboratorio AI Studio (Observa y Deduce): Imagina que le dices a un constructor 'hazme una oficina bonita' vs. decirle 'necesito una recepción con 3 puestos, una sala de reuniones con pantalla y un archivo'. Cuanto más clara es la estructura funcional que pides, más exacta y útil es la obra que recibes.",
                     question = "Como $cleanRole que quiere «$cleanGoal», ¿cuál de estos prompts producirá la mejor aplicación o sitio web en AI Studio?",
                     options = listOf(
-                        "Un prompt estructurado en secciones que especifique: 1) Flujo del usuario y entradas, 2) Qué debe generar Gemini en formato JSON estructurado, y 3) Qué pestañas o módulos interactivos tendrá la pantalla.",
+                        "Un prompt estructurado en secciones que especifique: 1) Flujo del usuario y entradas, 2) Qué debe generar AISO IA en formato JSON estructurado, y 3) Qué pestañas o módulos interactivos tendrá la pantalla.",
                         "Un prompt de tres palabras como 'haz una app' sin explicar para quién es ni qué funciones tiene.",
                         "Pedir 50 funciones desconectadas en una sola oración sin orden ni propósito.",
                         "Escribir código binario manualmente sin usar lenguaje natural."
@@ -827,15 +827,15 @@ Estructura la aplicación con estos 3 bloques:
                     id = "ais_${ts}_2",
                     skillTitle = "2. Cómo Evitar que la IA Dé Respuestas Desordenadas en tu App",
                     inductiveHint = "💡 Laboratorio AI Studio (Observa y Deduce): Si tu app necesita mostrar tarjetas bonitas con título, 3 puntos clave y un test de 4 opciones con respuesta correcta, recibir un párrafo de texto libre haría difícil dibujar los botones. En cambio, si pides un molde exacto de datos (JSON Schema), cada dato encaja en su tarjeta visual.",
-                    question = "Cuando le pidas a AI Studio que conecte tu app o web con Gemini para generar contenido dinámico, ¿qué técnica debes pedirle que utilice?",
+                    question = "Cuando le pidas a AI Studio que conecte tu app o web con AISO IA para generar contenido dinámico, ¿qué técnica debes pedirle que utilice?",
                     options = listOf(
-                        "Pedir 'Salida JSON Estructurada' (Schema.obj / responseSchema) para que Gemini devuelva siempre los campos exactos (título, pasos, opciones, respuesta correcta) listos para mostrarse en tarjetas interactivas.",
+                        "Pedir 'Salida JSON Estructurada' (Schema.obj / responseSchema) para que AISO IA devuelva siempre los campos exactos (título, pasos, opciones, respuesta correcta) listos para mostrarse en tarjetas interactivas.",
                         "Pedir que la aplicación no tenga ningún formato y muestre texto plano sin diseño.",
                         "Hacer que todas las respuestas sean fijas y escritas a mano sin usar la IA.",
                         "Bloquear la conexión a internet de la aplicación."
                     ),
                     correctIndex = 0,
-                    explanation = "¡Exacto! La salida JSON estructurada es el puente mágico entre Gemini y el diseño visual: convierte la inteligencia de la IA en botones, tarjetas, cuestionarios y gráficos interactivos."
+                    explanation = "¡Exacto! La salida JSON estructurada es el puente mágico entre AISO IA y el diseño visual: convierte la inteligencia de la IA en botones, tarjetas, cuestionarios y gráficos interactivos."
                 ),
                 AiStudioExercise(
                     id = "ais_${ts}_3",
@@ -845,7 +845,7 @@ Estructura la aplicación con estos 3 bloques:
                     options = listOf(
                         "Cámara y galería de fotos, lector de documentos PDF, análisis de videos de YouTube, lectura en voz alta (TextToSpeech) y evaluación por micrófono (SpeechRecognizer).",
                         "Únicamente texto en blanco y negro sin imágenes ni sonido.",
-                        "Solo calculadoras numéricas básicas sin conexión con Gemini.",
+                        "Solo calculadoras numéricas básicas sin conexión con AISO IA.",
                         "Ninguna, porque las apps creadas con IA no pueden usar el micrófono ni la cámara."
                     ),
                     correctIndex = 0,

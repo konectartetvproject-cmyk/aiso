@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.oratoria"
     minSdk = 24
     targetSdk = 36
-    versionCode = 17
-    versionName = "17.0"
+    versionCode = 23
+    versionName = "23.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

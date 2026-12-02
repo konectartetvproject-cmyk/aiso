@@ -1690,7 +1690,7 @@ private fun AiPitchFeynmanTabContent(
                                 strokeWidth = 2.dp
                             )
                             Text(
-                                text = "Gemini está analizando el potencial de tu proyecto en AI Studio...",
+                                text = "AISO IA está analizando el potencial de tu proyecto en AI Studio...",
                                 fontSize = 12.sp,
                                 color = Color(0xFF475569)
                             )

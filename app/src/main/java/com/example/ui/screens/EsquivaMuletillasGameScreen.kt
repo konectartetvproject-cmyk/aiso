@@ -38,8 +38,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.util.rememberInAppSpeechController
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -89,23 +93,30 @@ fun EsquivaMuletillasGameScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Esquiva Muletillas", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(
-                            if (selectedMode == 0) "Modo Arcade • Estalla Muletillas" else "Modo Voz en Vivo • Habla Fluido",
+                            "Esquiva Muletillas",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            if (selectedMode == 0) "Modo Arcade • Estalla Muletillas y Suma Combos" else "Modo Voz en Vivo • Retos con IA",
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color(0xFF0369A1)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Atrás",
+                            tint = Color(0xFF1E293B)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    containerColor = Color(0xFFF0F9FF)
                 )
             )
         }
@@ -116,11 +127,15 @@ fun EsquivaMuletillasGameScreen(onBack: () -> Unit) {
                 .padding(paddingValues)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                        colors = listOf(
+                            Color(0xFFF0F9FF),
+                            Color(0xFFE0F2FE),
+                            Color(0xFFECFDF5)
+                        )
                     )
                 )
         ) {
-            // Selector de Modo
+            // Selector de Modo Claro
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -133,8 +148,8 @@ fun EsquivaMuletillasGameScreen(onBack: () -> Unit) {
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = Color(0xFFE11D48),
                         activeContentColor = Color.White,
-                        inactiveContainerColor = Color(0xFF1E293B),
-                        inactiveContentColor = Color(0xFFCBD5E1)
+                        inactiveContainerColor = Color.White,
+                        inactiveContentColor = Color(0xFF334155)
                     )
                 ) {
                     Text("🎯 Arcade Pop", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -144,13 +159,13 @@ fun EsquivaMuletillasGameScreen(onBack: () -> Unit) {
                     onClick = { selectedMode = 1 },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = Color(0xFF10B981),
+                        activeContainerColor = Color(0xFF059669),
                         activeContentColor = Color.White,
-                        inactiveContainerColor = Color(0xFF1E293B),
-                        inactiveContentColor = Color(0xFFCBD5E1)
+                        inactiveContainerColor = Color.White,
+                        inactiveContentColor = Color(0xFF334155)
                     )
                 ) {
-                    Text("🎙️ Reto de Voz", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("🎙️ Reto de Voz IA", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
 
@@ -167,6 +182,7 @@ fun EsquivaMuletillasGameScreen(onBack: () -> Unit) {
 private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
 
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
@@ -181,12 +197,15 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
 
     val textMeasurer = rememberTextMeasurer()
     var score by remember { mutableIntStateOf(0) }
+    var bestCombo by remember { mutableIntStateOf(0) }
     var lives by remember { mutableIntStateOf(5) }
     var level by remember { mutableIntStateOf(1) }
     var combo by remember { mutableIntStateOf(0) }
     var slowMotionTicks by remember { mutableIntStateOf(0) }
     var isGameOver by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
+    var isGeneratingAiWave by remember { mutableStateOf(false) }
+    var activeThemeBadge by remember { mutableStateOf("Oratoria General") }
     var statusBanner by remember {
         mutableStateOf("🔴 Estalla las muletillas rojas • 🟢 Deja pasar las técnicas verdes")
     }
@@ -194,28 +213,68 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
     val bubbles = remember { mutableStateListOf<Bubble>() }
     val particles = remember { mutableStateListOf<Particle>() }
 
-    val fillerWords = listOf("Eh...", "Este...", "Bueno...", "O sea", "Digamos", "Básicamente", "Tipo...", "Pues...")
-    val powerWords = listOf("✨ Pausa 2s", "✨ Mirada", "✨ Voz Firme", "✨ Historia")
+    val fillerWords = remember {
+        mutableStateListOf("Eh...", "Este...", "Bueno...", "O sea", "Digamos", "Básicamente", "Tipo...", "Pues...")
+    }
+    val powerWords = remember {
+        mutableStateListOf("✨ Pausa 2s", "✨ Mirada", "✨ Voz Firme", "✨ Historia", "✨ Tricolon")
+    }
     val fillerColors = listOf(Color(0xFFE11D48), Color(0xFFDC2626), Color(0xFFDB2777), Color(0xFFEA580C))
 
     var bubbleIdCounter by remember { mutableIntStateOf(0) }
     var screenWidth by remember { mutableFloatStateOf(0f) }
     var screenHeight by remember { mutableFloatStateOf(0f) }
 
+    fun generateAiArcadeWave() {
+        if (isGeneratingAiWave) return
+        isGeneratingAiWave = true
+        scope.launch {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                    .generativeModel("gemini-3.8-flash")
+                val themes = listOf("Ventas Ejecutivas", "Debate Político", "Defensa de Tesis", "Conferencia TED", "Liderazgo de Equipos")
+                val chosenTheme = themes.random()
+                val prompt = """
+                    Genera 5 muletillas típicas o vicios verbales cortos (máximo 2 palabras cada uno) y 4 conectores o técnicas de poder cortos (máximo 2 palabras cada uno) para una presentación de "$chosenTheme".
+                    Responde en dos líneas exactas separadas por salto de línea:
+                    MULETILLAS: palabra1, palabra2, palabra3, palabra4, palabra5
+                    PODER: tecnica1, tecnica2, tecnica3, tecnica4
+                """.trimIndent()
+                val response = model.generateContent(prompt).text.orEmpty()
+                val mLine = response.lines().firstOrNull { it.startsWith("MULETILLAS:", ignoreCase = true) }
+                val pLine = response.lines().firstOrNull { it.startsWith("PODER:", ignoreCase = true) }
+                val newFillers = mLine?.substringAfter(":")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+                val newPowers = pLine?.substringAfter(":")?.split(",")?.map { "✨ ${it.trim()}" }?.filter { it.length > 3 }.orEmpty()
+                if (newFillers.size >= 3 && newPowers.size >= 2) {
+                    fillerWords.clear()
+                    fillerWords.addAll(newFillers)
+                    powerWords.clear()
+                    powerWords.addAll(newPowers)
+                    activeThemeBadge = "Oleada IA: $chosenTheme"
+                    statusBanner = "✨ ¡Oleada IA activada ($chosenTheme)! Nuevas muletillas y técnicas en juego."
+                }
+            } catch (_: Exception) {
+                statusBanner = "⚡ Oleada Especial AISO cargada."
+            } finally {
+                isGeneratingAiWave = false
+            }
+        }
+    }
+
     LaunchedEffect(isPlaying, isGameOver) {
         if (isPlaying && !isGameOver) {
             var lastSpawnTime = System.currentTimeMillis()
-            var spawnInterval = 1650L
+            var spawnInterval = 1600L
 
             while (isActive) {
                 val currentTime = System.currentTimeMillis()
                 if (slowMotionTicks > 0) slowMotionTicks--
 
                 if (currentTime - lastSpawnTime > spawnInterval && screenWidth > 0) {
-                    val isPower = Random.nextFloat() < 0.22f
-                    val radius = Random.nextFloat() * 22f + 82f
+                    val isPower = Random.nextFloat() < 0.24f
+                    val radius = Random.nextFloat() * 20f + 82f
                     val x = Random.nextFloat() * (screenWidth - radius * 2).coerceAtLeast(10f) + radius
-                    val baseSpeed = Random.nextFloat() * 2.4f + 3.5f + (level * 0.65f)
+                    val baseSpeed = Random.nextFloat() * 2.4f + 3.4f + (level * 0.6f)
                     bubbles.add(
                         Bubble(
                             id = bubbleIdCounter++,
@@ -224,29 +283,32 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                             radius = radius,
                             text = if (isPower) powerWords.random() else fillerWords.random(),
                             speed = baseSpeed,
-                            color = if (isPower) Color(0xFF10B981) else fillerColors.random(),
+                            color = if (isPower) Color(0xFF059669) else fillerColors.random(),
                             isPowerWord = isPower
                         )
                     )
                     lastSpawnTime = currentTime
-                    spawnInterval = (1650L - (level * 120L)).coerceAtLeast(580L)
+                    spawnInterval = (1600L - (level * 115L)).coerceAtLeast(560L)
                 }
 
                 val speedFactor = if (slowMotionTicks > 0) 0.45f else 1f
                 val bubblesToRemove = mutableListOf<Bubble>()
                 for (bubble in bubbles) {
                     bubble.y += bubble.speed * speedFactor
-                    if (bubble.y - bubble.radius > screenHeight - 160f) {
+                    if (bubble.y - bubble.radius > screenHeight - 155f) {
                         bubblesToRemove.add(bubble)
                         if (bubble.isPowerWord) {
-                            score += 25
+                            combo++
+                            if (combo > bestCombo) bestCombo = combo
+                            val bonus = 25 + (combo * 3)
+                            score += bonus
                             if (lives < 5) lives++
-                            statusBanner = "🌟 ¡Absorbiste ${bubble.text}! (+25 pts)"
+                            statusBanner = "🌟 ¡Absorbiste ${bubble.text}! (+$bonus pts • Racha x$combo)"
                         } else {
                             tts?.speak(bubble.text, TextToSpeech.QUEUE_FLUSH, null, null)
                             lives -= 1
                             combo = 0
-                            statusBanner = "⚠️ El orador dijo «${bubble.text}» (-1 Vida)"
+                            statusBanner = "⚠️ Se escapó la muletilla «${bubble.text}» (-1 Vida)"
                             if (lives <= 0) {
                                 isGameOver = true
                             }
@@ -280,11 +342,12 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
             statusBanner = "❗ No estalles las técnicas verdes (${bubble.text}) — déjalas llegar al orador."
         } else {
             combo++
-            val mult = (1 + combo / 4).coerceAtMost(4)
+            if (combo > bestCombo) bestCombo = combo
+            val mult = (1 + combo / 3).coerceAtMost(5)
             val pts = 10 * mult
             score += pts
             level = (score / 120) + 1
-            statusBanner = "💥 ¡Muletilla eliminada! +$pts pts" + if (mult > 1) " (Combo x$mult)" else ""
+            statusBanner = "💥 ¡Muletilla eliminada! +$pts pts" + if (mult > 1) " (🔥 Combo x$mult)" else ""
         }
 
         for (i in 0..18) {
@@ -312,30 +375,79 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFFE4E6),
+                    border = BorderStroke(2.dp, Color(0xFFE11D48)),
+                    modifier = Modifier.size(88.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("🎯", fontSize = 42.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = "¡Estalla las Muletillas!",
-                    color = Color.White,
-                    fontSize = 28.sp,
+                    color = Color(0xFF1E293B),
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.5.dp, Color(0xFFBAE6FD)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("🔴 Toca las Muletillas Rojas («Eh...», «Este...», «O sea») antes de que lleguen al micrófono.", color = Color(0xFFFCA5A5), fontSize = 14.sp)
-                        Text("🟢 Deja pasar las Técnicas Verdes («✨ Pausa 2s», «✨ Mirada») para que el orador las absorba y gane +25 pts y vida.", color = Color(0xFF86EFAC), fontSize = 14.sp)
-                        Text("⏸️ Activa la «Pausa Estratégica» para ralentizar el tiempo cuando haya muchas muletillas.", color = Color(0xFF7DD3FC), fontSize = 14.sp)
+                        Text(
+                            "🔴 Toca las Muletillas Rojas («Eh...», «Este...», «O sea») antes de que lleguen al micrófono para encadenar Combos x2, x3 y x5.",
+                            color = Color(0xFFBE123C),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "🟢 Deja pasar las Técnicas Verdes («✨ Pausa 2s», «✨ Mirada») para que el orador las absorba y sume puntos + vida.",
+                            color = Color(0xFF047857),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "✨ Usa el botón «+ Oleada IA» para generar muletillas y conectores de distintos escenarios profesionales.",
+                            color = Color(0xFF0369A1),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = { generateAiArcadeWave() },
+                    enabled = !isGeneratingAiWave,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, Color(0xFF0284C7)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF0284C7)
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    if (isGeneratingAiWave) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Generando oleada con IA...", fontWeight = FontWeight.Bold)
+                    } else {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("+ Generar Oleada Temática con IA ($activeThemeBadge)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = {
                         isPlaying = true
@@ -344,6 +456,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                         score = 0
                         level = 1
                         combo = 0
+                        bestCombo = 0
                         bubbles.clear()
                         particles.clear()
                     },
@@ -353,7 +466,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                         .height(56.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Text("¡Comenzar Partida!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("¡Comenzar Partida!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 }
             }
         } else {
@@ -386,7 +499,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                 for (bubble in bubbles) {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(bubble.color.copy(alpha = 0.6f), bubble.color.copy(alpha = 0.95f)),
+                            colors = listOf(bubble.color.copy(alpha = 0.78f), bubble.color),
                             center = Offset(bubble.x - bubble.radius * 0.25f, bubble.y - bubble.radius * 0.25f),
                             radius = bubble.radius
                         ),
@@ -394,7 +507,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                         center = Offset(bubble.x, bubble.y)
                     )
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = Color.White.copy(alpha = 0.38f),
                         radius = bubble.radius * 0.22f,
                         center = Offset(bubble.x - bubble.radius * 0.35f, bubble.y - bubble.radius * 0.35f)
                     )
@@ -416,7 +529,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                 }
             }
 
-            // HUD Superior
+            // HUD Superior Luminoso
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -428,19 +541,31 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = Color(0xFF1E293B).copy(alpha = 0.9f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF334155))
+                        color = Color.White,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFFBAE6FD)),
+                        shadowElevation = 3.dp
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Nv. $level", color = Color(0xFFFBBF24), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                            Text("$score pts", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            Text("Nv. $level", color = Color(0xFFD97706), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Text("$score pts", color = Color(0xFF1E293B), fontWeight = FontWeight.Black, fontSize = 16.sp)
                             if (combo > 1) {
-                                Text("🔥 x${(1 + combo / 4).coerceAtMost(4)}", color = Color(0xFFF43F5E), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                Surface(
+                                    color = Color(0xFFFFE4E6),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        "🔥 Racha x$combo",
+                                        color = Color(0xFFE11D48),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -460,32 +585,50 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                         }
 
                         Surface(
-                            color = Color(0xFF1E293B).copy(alpha = 0.9f),
-                            shape = RoundedCornerShape(12.dp)
+                            color = Color.White,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFFECDD3))
                         ) {
                             Text(
                                 text = "❤️".repeat(lives.coerceAtLeast(0)),
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    color = Color(0xFF0F172A).copy(alpha = 0.8f),
-                    shape = RoundedCornerShape(8.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = statusBanner,
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    Surface(
+                        color = Color.White.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFBAE6FD)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = statusBanner,
+                            color = Color(0xFF1E293B),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    SmallFloatingActionButton(
+                        onClick = { generateAiArcadeWave() },
+                        containerColor = Color(0xFF7C3AED),
+                        contentColor = Color.White
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = "Oleada IA", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
 
-            // Zona Inferior del Orador
+            // Zona Inferior del Orador Luminosa
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -493,15 +636,16 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                     .height(84.dp)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color(0xFF0F172A))
+                            colors = listOf(Color.Transparent, Color(0xFFBAE6FD).copy(alpha = 0.65f))
                         )
                     ),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Surface(
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    border = BorderStroke(1.dp, Color(0xFF334155))
+                    color = Color.White,
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
+                    shadowElevation = 6.dp
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
@@ -510,9 +654,9 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                         Text("🎤", fontSize = 24.sp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Orador en Escena (Protege su fluidez)",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
+                            text = "Orador en Escena • $activeThemeBadge",
+                            color = Color(0xFF0F172A),
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.sp
                         )
                     }
@@ -523,34 +667,41 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.85f))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.45f))
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                        border = BorderStroke(1.5.dp, Color(0xFFE11D48)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(2.dp, Color(0xFFE11D48)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.padding(28.dp)
                         ) {
-                            Text("🎯", fontSize = 48.sp)
+                            Text("🏆", fontSize = 48.sp)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "¡Partida Finalizada!",
-                                color = Color.White,
+                                color = Color(0xFF1E293B),
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Puntuación Final: $score pts",
-                                color = Color(0xFFFBBF24),
+                                color = Color(0xFFE11D48),
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                "Mejor Racha de Combo: 🔥 x$bestCombo",
+                                color = Color(0xFFD97706),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Button(
@@ -560,6 +711,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                                     score = 0
                                     level = 1
                                     combo = 0
+                                    bestCombo = 0
                                     bubbles.clear()
                                     particles.clear()
                                 },
@@ -569,7 +721,7 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
                                     .fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Volver a Jugar", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Volver a Jugar", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
                     }
@@ -581,7 +733,9 @@ private fun ArcadeBubblePopMode(modifier: Modifier = Modifier) {
 
 @Composable
 private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
     var currentTopic by remember { mutableStateOf(voiceChallengeTopics.random()) }
+    var isGeneratingTopic by remember { mutableStateOf(false) }
     var timeLeft by remember { mutableIntStateOf(45) }
     var liveTranscript by remember { mutableStateOf("") }
     var hasFinishedRound by remember { mutableStateOf(false) }
@@ -628,8 +782,9 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
         // Tarjeta del Reto de Improvisación sin Muletillas
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
             border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -639,39 +794,72 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = Color(0xFF10B981).copy(alpha = 0.2f),
+                        color = Color(0xFFD1FAE5),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = "RETO DE FLUIDEZ 45s",
-                            color = Color(0xFF34D399),
+                            color = Color(0xFF047857),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    TextButton(
-                        onClick = {
-                            speechController.cancel()
-                            var next = voiceChallengeTopics.random()
-                            while (next == currentTopic && voiceChallengeTopics.size > 1) {
-                                next = voiceChallengeTopics.random()
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = {
+                                if (!isGeneratingTopic) {
+                                    isGeneratingTopic = true
+                                    speechController.cancel()
+                                    scope.launch {
+                                        try {
+                                            val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                                                .generativeModel("gemini-3.8-flash")
+                                            val resp = model.generateContent(
+                                                "Genera un único reto de improvisación de oratoria de 1 oración (máximo 22 palabras) para hablar durante 45 segundos sin muletillas. Sin comillas."
+                                            ).text?.trim().orEmpty()
+                                            if (resp.isNotBlank()) {
+                                                currentTopic = resp
+                                                liveTranscript = ""
+                                                timeLeft = 45
+                                                hasFinishedRound = false
+                                            }
+                                        } catch (_: Exception) {
+                                            currentTopic = voiceChallengeTopics.random()
+                                        } finally {
+                                            isGeneratingTopic = false
+                                        }
+                                    }
+                                }
                             }
-                            currentTopic = next
-                            liveTranscript = ""
-                            timeLeft = 45
-                            hasFinishedRound = false
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF7C3AED), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isGeneratingTopic) "IA..." else "+ Reto IA", color = Color(0xFF7C3AED), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Cambiar Tema", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        TextButton(
+                            onClick = {
+                                speechController.cancel()
+                                var next = voiceChallengeTopics.random()
+                                while (next == currentTopic && voiceChallengeTopics.size > 1) {
+                                    next = voiceChallengeTopics.random()
+                                }
+                                currentTopic = next
+                                liveTranscript = ""
+                                timeLeft = 45
+                                hasFinishedRound = false
+                            }
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Otro", color = Color(0xFF0284C7), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = currentTopic,
-                    color = Color.White,
+                    color = Color(0xFF1E293B),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 23.sp
@@ -679,7 +867,7 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
             }
         }
 
-        // Indicadores en Vivo: Tiempo, Palabras Limpias, Muletillas Detectadas, % Fluidez
+        // Indicadores en Vivo
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -687,36 +875,36 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
             StatBadgeCard(
                 label = "Tiempo",
                 value = "${timeLeft}s",
-                color = if (timeLeft <= 10) Color(0xFFF87171) else Color(0xFF38BDF8),
+                color = if (timeLeft <= 10) Color(0xFFDC2626) else Color(0xFF0284C7),
                 modifier = Modifier.weight(1f)
             )
             StatBadgeCard(
                 label = "Palabras",
                 value = "${words.size}",
-                color = Color(0xFFA7F3D0),
+                color = Color(0xFF059669),
                 modifier = Modifier.weight(1f)
             )
             StatBadgeCard(
                 label = "Muletillas",
                 value = "${detectedFillers.size}",
-                color = if (detectedFillers.isEmpty()) Color(0xFF4ADE80) else Color(0xFFF87171),
+                color = if (detectedFillers.isEmpty()) Color(0xFF16A34A) else Color(0xFFE11D48),
                 modifier = Modifier.weight(1f)
             )
             StatBadgeCard(
                 label = "Fluidez",
                 value = "$fluencyPercent%",
-                color = Color(0xFFFBBF24),
+                color = Color(0xFFD97706),
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // Transcripción en Vivo con Muletillas Resaltadas en Rojo
+        // Transcripción en Vivo con Muletillas Resaltadas
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
             border = BorderStroke(
                 1.5.dp,
-                if (speechController.isListening) Color(0xFF10B981) else Color(0xFF334155)
+                if (speechController.isListening) Color(0xFF10B981) else Color(0xFFBAE6FD)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -729,7 +917,7 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
                     } else {
                         "Transcripción de tu intervención:"
                     },
-                    color = if (speechController.isListening) Color(0xFF34D399) else Color(0xFF94A3B8),
+                    color = if (speechController.isListening) Color(0xFF059669) else Color(0xFF64748B),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -750,15 +938,15 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
                             if (isFiller) {
                                 withStyle(
                                     SpanStyle(
-                                        color = Color(0xFFF87171),
+                                        color = Color(0xFFBE123C),
                                         fontWeight = FontWeight.ExtraBold,
-                                        background = Color(0xFF7F1D1D).copy(alpha = 0.45f)
+                                        background = Color(0xFFFFE4E6)
                                     )
                                 ) {
                                     append(" [$w] ")
                                 }
                             } else {
-                                withStyle(SpanStyle(color = Color.White)) {
+                                withStyle(SpanStyle(color = Color(0xFF1E293B))) {
                                     append(w)
                                     if (idx < words.size - 1) append(" ")
                                 }
@@ -774,7 +962,7 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
             }
         }
 
-        // Botón de Micrófono en Pantalla
+        // Botón de Micrófono
         Button(
             onClick = {
                 if (speechController.isListening) {
@@ -788,7 +976,7 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
                 }
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (speechController.isListening) Color(0xFFDC2626) else Color(0xFF10B981)
+                containerColor = if (speechController.isListening) Color(0xFFDC2626) else Color(0xFF059669)
             ),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
@@ -797,27 +985,29 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
         ) {
             Icon(
                 imageVector = if (speechController.isListening) Icons.Default.Stop else Icons.Default.Mic,
-                contentDescription = null
+                contentDescription = null,
+                tint = Color.White
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (speechController.isListening) "Detener y Ver Diagnóstico" else "Iniciar Reto con Micrófono",
                 fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
             )
         }
 
         if (hasFinishedRound && words.isNotEmpty()) {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-                border = BorderStroke(1.dp, Color(0xFFFBBF24)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)),
+                border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "📊 Diagnóstico AISO de Fluidez: $fluencyPercent%",
-                        color = Color(0xFFFBBF24),
+                        color = Color(0xFFB45309),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp
                     )
@@ -828,7 +1018,7 @@ private fun LiveVoiceNoFillersMode(modifier: Modifier = Modifier) {
                         } else {
                             "Pronunciaste ${words.size} palabras y detectamos ${detectedFillers.size} muletilla(s): ${detectedFillers.distinct().joinToString(", ")}. Recuerda la regla del libro: cuando tu mente busque la siguiente idea, cierra los labios 2 segundos y respira."
                         },
-                        color = Color(0xFFE2E8F0),
+                        color = Color(0xFF334155),
                         fontSize = 13.sp,
                         lineHeight = 19.sp
                     )
@@ -847,8 +1037,9 @@ private fun StatBadgeCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF1E293B),
-        border = BorderStroke(1.dp, Color(0xFF334155)),
+        color = Color.White,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+        shadowElevation = 2.dp,
         modifier = modifier
     ) {
         Column(
@@ -856,7 +1047,7 @@ private fun StatBadgeCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(value, color = color, fontWeight = FontWeight.Black, fontSize = 18.sp)
-            Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

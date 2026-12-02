@@ -254,7 +254,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Text(
-                                text = "Perfecciona tu postura, mirada en 180°, zona de influencia y modulación vocal con visión artificial de Gemini.",
+                                text = "Perfecciona tu postura, mirada en 180°, zona de influencia y modulación vocal con visión artificial de AISO IA.",
                                 fontSize = 13.sp,
                                 color = Color.White.copy(alpha = 0.8f),
                                 lineHeight = 19.sp
@@ -294,7 +294,7 @@ fun HomeScreen(
                     ) {
                         // Tarjeta: AISO Tutor Inteligente
                         LuxuryMiniCard(
-                            title = "Tutor AISO",
+                            title = "AISO IA Tutor de Oratoria",
                             subtitle = "Consultas estratégicas basadas en el libro",
                             badgeText = "MENTOR IA",
                             icon = Icons.Default.AutoAwesome,

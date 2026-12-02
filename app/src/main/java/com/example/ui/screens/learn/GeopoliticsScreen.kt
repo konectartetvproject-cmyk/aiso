@@ -1552,7 +1552,7 @@ private fun PressConferenceFeynmanTabContent(
                                 strokeWidth = 2.dp
                             )
                             Text(
-                                text = "Gemini está evaluando tu objetividad y profundidad diplomática...",
+                                text = "AISO IA está evaluando tu objetividad y profundidad diplomática...",
                                 fontSize = 12.sp,
                                 color = Color(0xFF475569)
                             )

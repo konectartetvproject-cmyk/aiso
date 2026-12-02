@@ -107,7 +107,7 @@ fun TongueTwisterDuelScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Ambos jugadores deben grabar el mismo trabalenguas. La IA de Gemini decidirá al ganador.",
+                    text = "Ambos jugadores deben grabar el mismo trabalenguas. AISO IA decidirá al ganador.",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onBackground
@@ -208,7 +208,7 @@ fun TongueTwisterDuelScreen(
                 }
                 if (isAnalyzing) {
                     CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                    Text("Los jueces de Gemini están evaluando...", color = MaterialTheme.colorScheme.primary)
+                    Text("Los jueces de AISO IA están evaluando...", color = MaterialTheme.colorScheme.primary)
                 } else if (feedback != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
